@@ -203,7 +203,7 @@ for (const [path, slug] of routes) {
       if (appliedTheme !== THEME) throw new Error(`theme ${appliedTheme}, expected ${THEME}`)
       const redirected = finalUrl.pathname !== new URL(`${BASE}${path}`).pathname
       const h1Bad = (data.h1Sizes || []).filter((size) => size < 28 || size > 40)
-      const pass = data.minFont >= 13 && data.overflowX <= 0 && data.unexpectedTargets.length === 0 &&
+      const pass = data.minFont >= 14 && data.overflowX <= 0 && data.unexpectedTargets.length === 0 &&
         h1Bad.length === 0 && data.contrastFailures.length === 0 && data.unverifiedContrast.length === 0 &&
         data.h1Count > 0
       if (!pass) failures += 1
@@ -212,7 +212,7 @@ for (const [path, slug] of routes) {
         await page.screenshot({ path: `${OUT}/${slug}-${width}.png`, fullPage: true, scale: 'css' })
       }
       const flags = [
-        data.minFont < 13 ? `LOW:${data.minFont}` : '',
+        data.minFont < 14 ? `LOW:${data.minFont}` : '',
         data.overflowX > 0 ? `OVERFLOW:+${data.overflowX}` : '',
         data.unexpectedTargets.length ? `TARGETS:${data.unexpectedTargets.length}` : '',
         data.contrastFailures.length ? `CONTRAST:${data.contrastFailures.length}` : '',

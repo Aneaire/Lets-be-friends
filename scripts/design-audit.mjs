@@ -144,14 +144,14 @@ for (const r of results) {
     failures += 1
     continue
   }
-  const low = r.below13.length ? ` <13px:${r.below13.length}` : ''
+  const low = r.below14.length ? ` <14px:${r.below14.length}` : ''
   const overflow = r.overflowX > 0 ? ` OVERFLOW +${r.overflowX}px` : ''
   const targets = r.unexpectedTargets.length ? ` TARGETS:${r.unexpectedTargets.length}` : ''
   const contrastFail = r.contrastFailures.length ? ` CONTRAST:${r.contrastFailures.length}` : ''
   const unverified = r.unverifiedContrast.length ? ` UNVERIFIED:${r.unverifiedContrast.length}` : ''
   const worst = r.worstContrast[0] ? ` contrast ${r.worstContrast[0].ratio}` : ''
   const h1Bad = (r.h1Sizes || []).filter((size) => size < 28 || size > 40)
-  const pass = r.minFont >= 13 && r.overflowX <= 0 && r.unexpectedTargets.length === 0 && h1Bad.length === 0 && r.contrastFailures.length === 0 && r.unverifiedContrast.length === 0
+  const pass = r.minFont >= 14 && r.overflowX <= 0 && r.unexpectedTargets.length === 0 && h1Bad.length === 0 && r.contrastFailures.length === 0 && r.unverifiedContrast.length === 0
   if (!pass) failures += 1
   const h1 = h1Bad.length ? ` H1:${h1Bad.join(',')}` : ''
   console.log(`${pass ? 'OK  ' : 'FAIL'} ${String(r.width).padStart(4)} ${r.app.padEnd(6)} ${r.id} min=${r.minFont}${low}${overflow}${targets}${contrastFail}${unverified}${h1}${worst}`)

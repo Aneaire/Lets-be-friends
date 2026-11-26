@@ -76,15 +76,20 @@ This is the contract the surfaces are now measured against.
 |---|---|---|---|
 | display | clamp 32 to 40 / 33 to 41 | 650 | Public page heroes and onboarding titles |
 | h1 | clamp 28 to 38 / 30 to 41 | 650 | Every route title |
-| h2 | 22 / 26 | 640 | Section and card group titles |
-| h3 | 17 / 23 | 640 | Card and row titles |
+| h2 | 24 / 29 | 640 | Section and card group titles |
+| h3 | 18 / 24 | 640 | Card and row titles |
 | body | 16 / 26 | 400 | Paragraphs, bios, long copy |
-| meta | 14 / 22 | 400 | Secondary detail, timestamps |
-| small | 13 / 20 | 400 | Dense metadata, badges, chips |
-| label | 13 / normal, 0.075em | 700 | Short uppercase eyebrows only |
+| meta | 15 / 23 | 400 | Secondary detail, timestamps, hints |
+| label | 14 / normal, 0.075em | 700 | Short uppercase eyebrows, field labels, badges |
+
+Nothing renders below 14px: the old 13px small role was merged into meta, and
+`<small>` is held at 14px instead of the browser default of roughly 83% of its
+parent. The 26 November readability pass raised this scale (13 to 14, 14 to 15,
+15 to 16, h3 17 to 18, h2 22 to 24, lede 18 to 19) and grew the badge circles,
+unread counts and notice icons to fit the larger digits.
 
 The web stylesheet has 573 `font-size` declarations: 535 literal sizes that
-resolve to 12 distinct values (13, 14, 15, 16, 17, 18, 20, 22, 24, 28, 36, 40)
+resolve to 10 distinct values (14, 15, 16, 18, 19, 22, 24, 28, 36, 40)
 and 38 `clamp()` declarations used only by the display and h1 roles. Route
 titles now all share the h1 clamp; the Circles index and workspace h1s no
 longer differ.
