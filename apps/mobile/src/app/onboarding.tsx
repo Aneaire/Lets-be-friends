@@ -131,6 +131,11 @@ function ConnectedOnboarding({
       ? { latitude: viewer.approximateLatitude, longitude: viewer.approximateLongitude }
       : null
   ))
+  const [mapCameraCenter, setMapCameraCenter] = useState<ApproximateLocation | null>(() => (
+    typeof viewer.approximateLatitude === 'number' && typeof viewer.approximateLongitude === 'number'
+      ? { latitude: viewer.approximateLatitude, longitude: viewer.approximateLongitude }
+      : null
+  ))
   const [termsAccepted, setTermsAccepted] = useState(false)
   const [privacyAccepted, setPrivacyAccepted] = useState(false)
   const [locating, setLocating] = useState(false)
@@ -300,7 +305,9 @@ function ConnectedOnboarding({
       }
       // Store the raw fix. The preview below rounds for display, and the
       // server applies its own jitter before storing anything.
-      setLocation({ latitude: outcome.coordinates.latitude, longitude: outcome.coordinates.longitude })
+      const next = { latitude: outcome.coordinates.latitude, longitude: outcome.coordinates.longitude }
+      setLocation(next)
+      setMapCameraCenter(next)
       setLocationMessage('Preview ready. Nothing is sent until you accept in the final step. Then the device fix is sent once so the server can store only a randomized, rounded nearby point. The precise fix is not saved.')
     } catch {
       setLocationMessage(approximateLocationFailureMessage('unavailable'))
@@ -565,6 +572,7 @@ function ConnectedOnboarding({
         <View style={styles.mapFrame}>
           <ProductMap
             center={location ? onboardingLocationPreview(location) : null}
+            cameraCenter={mapCameraCenter ? onboardingLocationPreview(mapCameraCenter) : null}
             pinMode
             onPickLocation={(next) => {
               if (submitting || submitted) return

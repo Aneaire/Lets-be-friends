@@ -14,6 +14,8 @@ export type ProductMapPoint = {
 
 export type ProductMapProps = {
   center?: { latitude: number; longitude: number } | null
+  /** Camera target when it should stay put while the marker moves. */
+  cameraCenter?: { latitude: number; longitude: number } | null
   radiusKm?: number
   points?: ProductMapPoint[]
   onSelectPoint?: (id: string) => void

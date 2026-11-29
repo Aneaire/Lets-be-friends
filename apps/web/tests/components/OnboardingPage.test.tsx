@@ -77,11 +77,16 @@ vi.mock('../../src/features/identity/IdentityVerificationFlow', () => ({
 }))
 
 vi.mock('../../src/design-system/organisms/ApproximateLocationMap', () => ({
-  ApproximateLocationMap: ({ onChange, pinnable }: {
+  ApproximateLocationMap: ({ onChange, pinnable, cameraCenter }: {
     onChange?: (location: { latitude: number; longitude: number }) => void
     pinnable?: boolean
+    cameraCenter?: { latitude: number; longitude: number } | null
   }) => (
-    <div data-testid="approx-map" data-pinnable={pinnable ? 'true' : 'false'}>
+    <div
+      data-testid="approx-map"
+      data-pinnable={pinnable ? 'true' : 'false'}
+      data-camera={cameraCenter ? `${cameraCenter.latitude},${cameraCenter.longitude}` : 'none'}
+    >
       {onChange && (
         <button
           type="button"
@@ -346,6 +351,7 @@ describe('onboarding route', () => {
 
     expect(getCurrentPosition).toHaveBeenCalledTimes(1)
     expect(await screen.findByText('Device location applied to this preview. Only the two-decimal rounded result will be saved in Step 5.')).toBeTruthy()
+    expect(screen.getByTestId('approx-map').getAttribute('data-camera')).toBe('15.15,120.59')
     expect(screen.queryByRole('button', { name: 'Apply rounded location' })).toBeNull()
   })
 
@@ -355,15 +361,39 @@ describe('onboarding route', () => {
 
     await screen.findByText(/Let’s start with what brings you here/i)
     expect(screen.getByTestId('approx-map').getAttribute('data-pinnable')).toBe('true')
+    expect(screen.getByTestId('approx-map').getAttribute('data-camera')).toBe('none')
     const continueButton = screen.getByRole('button', { name: 'Continue' }) as HTMLButtonElement
     expect(continueButton.disabled).toBe(true)
 
     fireEvent.click(screen.getByRole('button', { name: 'Place preview pin' }))
     expect(await screen.findByText(/Pin placed/)).toBeTruthy()
+    // Placing a pin moves the marker but leaves the camera where the member
+    // was looking, so the view never jumps closer to the pin.
+    expect(screen.getByTestId('approx-map').getAttribute('data-camera')).toBe('none')
     await waitFor(() => expect(continueButton.disabled).toBe(false))
 
     fireEvent.click(continueButton)
     await screen.findByText('What would you like to do here?')
+  })
+
+  it('keeps the current map view when a pin is placed after a device location', async () => {
+    state.viewer = unacceptedViewer({ approximateLatitude: undefined, approximateLongitude: undefined })
+    const getCurrentPosition = vi.fn((success: (position: { coords: { latitude: number; longitude: number } }) => void) => {
+      success({ coords: { latitude: 15.1456789, longitude: 120.5851234 } })
+    })
+    Object.defineProperty(window.navigator, 'geolocation', {
+      configurable: true,
+      value: { getCurrentPosition },
+    })
+
+    render(<OnboardingPage />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Use device location' }))
+    await screen.findByText('Device location applied to this preview. Only the two-decimal rounded result will be saved in Step 5.')
+    expect(screen.getByTestId('approx-map').getAttribute('data-camera')).toBe('15.15,120.59')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Place preview pin' }))
+    await screen.findByText(/Pin placed/)
+    expect(screen.getByTestId('approx-map').getAttribute('data-camera')).toBe('15.15,120.59')
   })
 
   it('uses design-system fields with controlled values on the profile step', async () => {

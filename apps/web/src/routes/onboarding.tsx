@@ -78,6 +78,7 @@ export function OnboardingPage() {
   const [bio, setBio] = useState('')
   const [thingsToKnow, setThingsToKnow] = useState('')
   const [approxLocation, setApproxLocation] = useState<Coordinates | null>(null)
+  const [mapCameraCenter, setMapCameraCenter] = useState<Coordinates | null>(null)
   const [termsAccepted, setTermsAccepted] = useState(false)
   const [privacyAccepted, setPrivacyAccepted] = useState(false)
   const [locationStatus, setLocationStatus] = useState('')
@@ -552,7 +553,9 @@ export function OnboardingPage() {
                     setLocationStatus('Asking for your device location...')
                     navigator.geolocation.getCurrentPosition(
                       (position) => {
-                        setApproxLocation(roundCoordinates({ latitude: position.coords.latitude, longitude: position.coords.longitude }))
+                        const next = roundCoordinates({ latitude: position.coords.latitude, longitude: position.coords.longitude })
+                        setApproxLocation(next)
+                        setMapCameraCenter(next)
                         setLocationStatus('Device location applied to this preview. Only the two-decimal rounded result will be saved in Step 5.')
                       },
                       (locationError) => setLocationStatus(deviceLocationErrorMessage(locationError.code)),
@@ -566,6 +569,7 @@ export function OnboardingPage() {
               <div>
                 <ApproximateLocationMap
                   location={approxLocation}
+                  cameraCenter={mapCameraCenter}
                   pinnable
                   onChange={(next) => {
                     setApproxLocation(roundCoordinates(next))

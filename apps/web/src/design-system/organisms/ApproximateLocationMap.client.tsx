@@ -29,6 +29,7 @@ function currentTheme(): ThemeChoice {
 
 export default function ApproximateLocationMapClient({
   location,
+  cameraCenter,
   radiusKm,
   tone,
   interactive,
@@ -39,6 +40,7 @@ export default function ApproximateLocationMapClient({
   onSelectPerson,
 }: {
   location: Coordinates | null
+  cameraCenter?: Coordinates | null
   radiusKm?: number
   tone: MapTone
   interactive: boolean
@@ -93,8 +95,9 @@ export default function ApproximateLocationMapClient({
     )
   }
 
-  const center: [number, number] = location
-    ? [location.longitude, location.latitude]
+  const cameraCenterValue = cameraCenter === undefined ? location : cameraCenter
+  const mapCenter: [number, number] = cameraCenterValue
+    ? [cameraCenterValue.longitude, cameraCenterValue.latitude]
     : philippinesInitialView.center
   const radiusBounds = location && radiusKm
     ? productMapBoundsForRadius(location, radiusKm)
@@ -102,8 +105,8 @@ export default function ApproximateLocationMapClient({
 
   return (
     <Map
-      center={center}
-      zoom={location ? productMapFocusZoom : philippinesInitialView.zoom}
+      center={mapCenter}
+      zoom={cameraCenterValue ? productMapFocusZoom : philippinesInitialView.zoom}
       bounds={radiusBounds}
       boundsPadding={mapBoundsPadding}
       styleUrl={mapStyles[theme]}

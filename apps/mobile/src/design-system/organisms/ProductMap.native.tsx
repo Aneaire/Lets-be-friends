@@ -22,14 +22,15 @@ const cameraBoundsPadding = {
   left: productMapBoundsPadding,
 }
 
-export function ProductMap({ center, radiusKm, points = [], onSelectPoint, onPickLocation, onInteractionChange, pinMode = false, expanded = false, mapLabel = 'Nearby Companion map' }: ProductMapProps) {
+export function ProductMap({ center, cameraCenter, radiusKm, points = [], onSelectPoint, onPickLocation, onInteractionChange, pinMode = false, expanded = false, mapLabel = 'Nearby Companion map' }: ProductMapProps) {
   const theme = useAppTheme()
   const [failed, setFailed] = useState(false)
   const [mapKey, setMapKey] = useState(0)
   const cameraRef = useRef<CameraRef>(null)
+  const cameraTarget = cameraCenter === undefined ? center : cameraCenter
   const cameraView = useMemo(
-    () => productMapCameraView({ center, radiusKm, pinMode }),
-    [center?.latitude, center?.longitude, radiusKm, pinMode],
+    () => productMapCameraView({ center: cameraTarget, radiusKm, pinMode }),
+    [cameraTarget?.latitude, cameraTarget?.longitude, radiusKm, pinMode],
   )
   // Zoom buttons read the live zoom from a ref so gestures never re-render the
   // map and re-apply the declarative camera stop.
