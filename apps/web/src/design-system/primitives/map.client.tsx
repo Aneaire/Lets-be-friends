@@ -53,6 +53,7 @@ export function Map({
   interactive = false,
   ariaLabel,
   onClick,
+  onMoveEnd,
   onInitialLoadError,
 }: {
   center: [longitude: number, latitude: number]
@@ -69,11 +70,14 @@ export function Map({
   interactive?: boolean
   ariaLabel?: string
   onClick?: (coordinates: Coordinates) => void
+  /** Reports the map center after a pan or zoom gesture settles. */
+  onMoveEnd?: (center: Coordinates) => void
   onInitialLoadError?: () => void
 }) {
   const containerRef = useRef<HTMLDivElement>(null)
   const onInitialLoadErrorRef = useRef(onInitialLoadError)
   const onClickRef = useRef(onClick)
+  const onMoveEndRef = useRef(onMoveEnd)
   const boundsRef = useRef(bounds)
   const boundsPaddingRef = useRef(boundsPadding)
   const [map, setMap] = useState<MapLibreMap | null>(null)
@@ -96,7 +100,8 @@ export function Map({
   useEffect(() => {
     onInitialLoadErrorRef.current = onInitialLoadError
     onClickRef.current = onClick
-  }, [onClick, onInitialLoadError])
+    onMoveEndRef.current = onMoveEnd
+  }, [onClick, onInitialLoadError, onMoveEnd])
 
   useEffect(() => {
     if (!map || hasBounds) return
@@ -173,6 +178,11 @@ export function Map({
       onClickRef.current?.({ latitude: event.lngLat.lat, longitude: event.lngLat.lng })
     }
 
+    const handleMoveEnd = () => {
+      const next = instance.getCenter()
+      onMoveEndRef.current?.({ latitude: next.lat, longitude: next.lng })
+    }
+
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Enter' && event.key !== ' ') return
       event.preventDefault()
@@ -183,6 +193,7 @@ export function Map({
     instance.on('load', handleLoad)
     instance.on('error', handleError)
     instance.on('click', handleClick)
+    instance.on('moveend', handleMoveEnd)
     canvas.addEventListener('keydown', handleKeyDown)
     setMap(instance)
 
@@ -198,6 +209,7 @@ export function Map({
       instance.off('load', handleLoad)
       instance.off('error', handleError)
       instance.off('click', handleClick)
+      instance.off('moveend', handleMoveEnd)
       canvas.removeEventListener('keydown', handleKeyDown)
       instance.remove()
     }

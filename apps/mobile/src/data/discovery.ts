@@ -1,4 +1,4 @@
-import { activityCategories, activityCategoriesMatch, activityCategoryOptions, friendStrengths, type ActivityCategory, type FriendStrength } from '@lets-be-friends/shared'
+import { activityCategories, activityCategoriesMatch, activityCategoryOptions, friendStrengths, matchesSearchQuery, type ActivityCategory, type FriendStrength } from '@lets-be-friends/shared'
 
 import type { DiscoveryCompanionViewModel, SessionMode } from './companionViewModels'
 
@@ -69,6 +69,43 @@ export const discoveryModes: ReadonlyArray<{ id: DiscoveryFilters['mode']; label
   { id: 'online', label: 'Online' },
 ]
 
+export type DiscoveryFilterKey = 'category' | 'strength' | 'mode' | 'availability'
+
+export type DiscoveryFilterToken = {
+  key: DiscoveryFilterKey
+  label: string
+}
+
+/**
+ * The filters that are worth showing as removable tokens. The default
+ * "Bookable only" state and the default session format are not active
+ * choices, so they never add chrome at rest.
+ */
+export function activeDiscoveryFilterTokens(filters: DiscoveryFilters): DiscoveryFilterToken[] {
+  const tokens: DiscoveryFilterToken[] = []
+  if (filters.category) tokens.push({ key: 'category', label: filters.category })
+  if (filters.strength) tokens.push({ key: 'strength', label: filters.strength })
+  if (filters.mode !== 'all') {
+    tokens.push({
+      key: 'mode',
+      label: discoveryModes.find((mode) => mode.id === filters.mode)?.label ?? 'Session format',
+    })
+  }
+  if (!filters.bookableOnly) tokens.push({ key: 'availability', label: 'Include unavailable' })
+  return tokens
+}
+
+export function discoveryFilterBadgeCount(filters: DiscoveryFilters) {
+  return activeDiscoveryFilterTokens(filters).length
+}
+
+export function removeDiscoveryFilter(filters: DiscoveryFilters, key: DiscoveryFilterKey): DiscoveryFilters {
+  if (key === 'category') return { ...filters, category: undefined }
+  if (key === 'strength') return { ...filters, strength: undefined }
+  if (key === 'mode') return { ...filters, mode: 'all' }
+  return { ...filters, bookableOnly: true }
+}
+
 export const discoveryCategories = activityCategories
 export const discoveryStrengths = friendStrengths
 
@@ -88,29 +125,23 @@ export function filterDiscoveryCompanions(
   query = '',
   filters: DiscoveryFilters = defaultDiscoveryFilters,
 ) {
-  const normalizedQuery = query.trim().toLocaleLowerCase()
-
   return companions.filter((companion) => {
     if (filters.bookableOnly && !companion.bookable) return false
     if (filters.mode !== 'all' && !companion.sessionModes.includes(filters.mode)) return false
     if (filters.category && !companion.categories.some((category) => activityCategoriesMatch(category, filters.category!))) return false
     if (filters.strength && !companion.strengths.includes(filters.strength)) return false
-    if (!normalizedQuery) return true
-
-    const searchable = [
+    return matchesSearchQuery(query, [
       companion.name,
       companion.location,
       companion.intro,
       ...companion.categories,
       ...companion.strengths,
-    ].join(' ').toLocaleLowerCase()
-
-    return searchable.includes(normalizedQuery)
+    ])
   })
 }
 
 export function activeDiscoveryFilterCount(filters: DiscoveryFilters) {
-  return Number(filters.mode !== 'all') + Number(Boolean(filters.category)) + Number(Boolean(filters.strength)) + Number(filters.bookableOnly)
+  return discoveryFilterBadgeCount(filters)
 }
 
 export function nearbySearchOptionsLabel(radiusKm: number, query: string, filters: DiscoveryFilters) {

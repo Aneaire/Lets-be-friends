@@ -78,12 +78,14 @@ export function NearbySearchOptionsSheet({
           {discoveryModes.map((item) => (
             <Chip
               key={item.id}
+              accent="inverse"
               label={item.label}
               selected={filters.mode === item.id}
               onPress={() => onFiltersChange({ ...filters, mode: item.id })}
             />
           ))}
           <Chip
+            accent="inverse"
             label="Bookable"
             selected={filters.bookableOnly}
             onPress={() => onFiltersChange({ ...filters, bookableOnly: !filters.bookableOnly })}
@@ -99,6 +101,7 @@ export function NearbySearchOptionsSheet({
           contentContainerStyle={styles.horizontalChips}
           renderItem={({ item }) => (
             <Chip
+              accent="inverse"
               label={item}
               selected={item === allActivityCategoryLabel ? !filters.category : filters.category === item}
               onPress={() => onFiltersChange({
@@ -118,6 +121,7 @@ export function NearbySearchOptionsSheet({
           contentContainerStyle={styles.horizontalChips}
           renderItem={({ item }) => (
             <Chip
+              accent="inverse"
               label={item}
               selected={filters.strength === item}
               onPress={() => onFiltersChange({

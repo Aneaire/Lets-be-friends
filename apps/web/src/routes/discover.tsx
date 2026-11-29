@@ -3,16 +3,23 @@ import { useAuth } from '@clerk/react'
 import { useMutation, usePaginatedQuery } from 'convex/react'
 import { useEffect, useMemo, useState } from 'react'
 import { LayoutGrid, SlidersHorizontal, X } from 'lucide-react'
-import { activityCategoriesMatch, activityCategoryOptions, friendStrengths } from '@lets-be-friends/shared'
+import {
+  activityCategoriesMatch,
+  activityCategoryOptions,
+  categorySuggestionsFromCompanions,
+  friendStrengths,
+  matchesSearchQuery,
+  popularCompanionCategories,
+} from '@lets-be-friends/shared'
 import { api } from '../../convex/_generated/api'
 import { Button } from '../design-system/atoms/Button'
 import { Checkbox } from '../design-system/atoms/Field'
 import { EmptyState } from '../design-system/molecules/FeedbackState'
 import { InfiniteScrollTrigger } from '../design-system/molecules/InfiniteScrollTrigger'
-import { SearchField } from '../design-system/molecules/SearchField'
 import { SegmentedControl } from '../design-system/molecules/SegmentedControl'
 import { CompanionListItem, type DiscoveryCompanion } from '../design-system/organisms/CompanionListItem'
 import { RequireSignedIn } from '../features/auth/RequireSignedIn'
+import { CategorySearchField } from '../features/discovery/CategorySearchField'
 import { CategoryFilterDialog } from '../features/discovery/CategoryFilterDialog'
 
 export const Route = createFileRoute('/discover')({ component: DiscoverRoutePage })
@@ -50,27 +57,28 @@ export function DiscoverPage() {
   )
 
   const filtered = useMemo(() => {
-    const searchTerm = query.trim().toLowerCase()
     return companions.filter((companion) => {
       if (mode !== 'all' && (companion.kind !== 'companion' || (companion.mode !== mode && !(mode === 'online' && companion.mode === 'both')))) return false
       if (category && !(companion.categories ?? []).some((value) => activityCategoriesMatch(value, category))) return false
       if (strength && (companion.kind !== 'companion' || !companion.strengths.includes(strength))) return false
       if (bookableOnly && !companion.bookable) return false
       if (reviewsOnly && (companion.kind === 'member' || (companion.reviewCount ?? 0) < 1)) return false
-      if (searchTerm) {
-        const haystack = [
-          companion.displayName,
-          companion.city,
-          companion.intro,
-          companion.bio ?? '',
-          ...(companion.strengths ?? []),
-          ...(companion.categories ?? []),
-        ].join(' ').toLowerCase()
-        if (!haystack.includes(searchTerm)) return false
-      }
-      return true
+      return matchesSearchQuery(query, [
+        companion.displayName,
+        companion.city,
+        companion.intro,
+        companion.bio,
+        ...(companion.strengths ?? []),
+        ...(companion.categories ?? []),
+      ])
     })
   }, [companions, mode, category, strength, bookableOnly, reviewsOnly, query])
+
+  const categorySuggestions = useMemo(
+    () => categorySuggestionsFromCompanions(companions, query),
+    [companions, query],
+  )
+  const popularCategories = useMemo(() => popularCompanionCategories(companions), [companions])
 
   const moreFilterCount = strength ? 1 : 0
   const anyFiltered = mode !== 'all' || category !== null || strength !== null || bookableOnly || reviewsOnly || query.trim() !== ''
@@ -125,13 +133,22 @@ export function DiscoverPage() {
 
       <div className="discover-toolbar" role="region" aria-label="Filters">
         <div className="discover-toolbar-primary">
-          <SearchField
-            className="discover-search-field"
-            label="Search people"
-            value={query}
-            onChange={setQuery}
-            placeholder="Search by name, city, or activity"
-          />
+          <div className="discover-search-wrap">
+            <CategorySearchField
+              className="discover-search-field"
+              label="Search people"
+              value={query}
+              onChange={setQuery}
+              onSelectCategory={(next) => {
+                setCategory(next)
+                setQuery('')
+              }}
+              suggestions={categorySuggestions}
+              popularCategories={popularCategories}
+              popularLabel="Popular with people"
+              placeholder="Search by name, city, or activity"
+            />
+          </div>
           <SegmentedControl
             className="mode-pillgroup"
             label="Session format"

@@ -2,15 +2,15 @@ import * as Location from 'expo-location'
 import { useMutation, useQuery } from 'convex/react'
 import { router, type ErrorBoundaryProps } from 'expo-router'
 import { useEffect, useMemo, useState } from 'react'
-import { FlatList, ScrollView, StyleSheet, View } from 'react-native'
+import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
 import { mobileApi, type UserId } from '@/backend/client'
 import { useMobileBackendConfiguration } from '@/backend/MobileBackendProvider'
 import { ActionButton } from '@/design-system/atoms/ActionButton'
-import { IconButton } from '@/design-system/atoms/IconButton'
 import { AppHeader } from '@/design-system/molecules/AppHeader'
 import { showAppToast, useAppToastMessage } from '@/design-system/molecules/AppToast'
+import { AppIcon } from '@/design-system/atoms/AppIcon'
 import { SearchField } from '@/design-system/molecules/SearchField'
 import { CompanionCard } from '@/design-system/organisms/CompanionCard'
 import { ProductMap } from '@/design-system/organisms/ProductMap'
@@ -18,7 +18,7 @@ import { ListRowsSkeleton } from '@/design-system/templates/PageSkeleton'
 import { StateView } from '@/design-system/molecules/StateView'
 import { AppText } from '@/design-system/atoms/Typography'
 import { mapApprovedCompanion, type ApprovedCompanionRecord, type DiscoveryCompanionViewModel } from '@/data/companionViewModels'
-import { defaultDiscoveryFilters, discoveryCategoryOptions, filterDiscoveryCompanions, nearbySearchOptionsLabel, type DiscoveryFilters } from '@/data/discovery'
+import { activeDiscoveryFilterCount, defaultDiscoveryFilters, discoveryCategoryOptions, filterDiscoveryCompanions, nearbySearchOptionsLabel, type DiscoveryFilters } from '@/data/discovery'
 import { NearbyCompanionSheet } from '@/features/discovery/NearbyCompanionSheet'
 import { nearbyMapPoints } from '@/features/discovery/nearbyMapSelection'
 import { NearbySearchOptionsSheet, type NearbyRadius } from '@/features/discovery/NearbySearchOptionsSheet'
@@ -163,6 +163,10 @@ export default function NearbyScreen() {
   }
 
   const mapPoints = nearbyMapPoints(companions)
+  const activeFilterCount = activeDiscoveryFilterCount(filters)
+  const summaryCount = result === undefined
+    ? 'Loading'
+    : `${activeFilterCount > 0 ? `${activeFilterCount} filters · ` : ''}${companions.length} nearby`
   const openCompanionPreview = (id: string) => {
     const companion = companions.find((item) => item.id === id)
     if (!companion) return
@@ -231,21 +235,21 @@ export default function NearbyScreen() {
           scrollEnabled={!mapInteracting}
           ListHeaderComponent={<View style={styles.listHeader}>
             <ProductMap center={origin} radiusKm={radiusKm} points={mapPoints} onSelectPoint={openCompanionPreview} onInteractionChange={setMapInteracting} expanded />
-            <View style={styles.mapSummary}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={nearbySearchOptionsLabel(radiusKm, query, filters)}
+              accessibilityHint="Opens radius, session format, category, and Strength filters"
+              onPress={() => setOptionsVisible(true)}
+              style={({ pressed }) => [styles.mapSummary, { borderColor: theme.colors.border, backgroundColor: theme.colors.surfaceRaised }, pressed && styles.pressed]}>
               <View style={styles.mapSummaryCopy}>
-                <AppText variant="bodyStrong">Around {originLabel}</AppText>
-                <AppText variant="caption" color={theme.colors.textMuted}>Within {radiusKm} km. Approximate areas only.</AppText>
+                <AppText variant="bodyStrong">Around {originLabel} · {radiusKm} km</AppText>
+                <AppText variant="caption" color={theme.colors.textMuted}>Approximate areas only. Exact addresses are never shown.</AppText>
               </View>
-              <IconButton
-                label={nearbySearchOptionsLabel(radiusKm, query, filters)}
-                icon="options-outline"
-                tone="social"
-                onPress={() => setOptionsVisible(true)}
-                style={{ ...styles.optionsButton, borderColor: theme.colors.socialText }}
-              />
-            </View>
-            <AppText color={theme.colors.textMuted}>The map and results use rounded search and Companion areas. Exact addresses are never shown.</AppText>
-            <AppText variant="bodyStrong">{result === undefined ? 'Loading nearby results' : `${companions.length} nearby ${companions.length === 1 ? 'Companion' : 'Companions'}`}</AppText>
+              <View style={styles.summaryTrailing}>
+                <AppText variant="caption" color={theme.colors.textMuted}>{summaryCount}</AppText>
+                <AppIcon name="chevron-down" size={18} color={theme.colors.textMuted} />
+              </View>
+            </Pressable>
           </View>}
           ListEmptyComponent={result === undefined ? <ListRowsSkeleton count={3} /> : <StateView embedded title="No live Companions in this radius" detail="Try a larger radius or return to Explore for online sessions." />}
         />
@@ -311,9 +315,10 @@ const styles = StyleSheet.create({
   pinMap: { height: 380, borderRadius: 18, overflow: 'hidden' },
   list: { paddingHorizontal: 16, paddingBottom: 40 },
   listHeader: { gap: 12, paddingVertical: 14 },
-  mapSummary: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  mapSummary: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 },
   mapSummaryCopy: { flex: 1, minWidth: 0, gap: 2 },
-  optionsButton: { width: 48, height: 48, borderWidth: 1, borderRadius: 24 },
+  summaryTrailing: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  pressed: { opacity: 0.74 },
   orRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   orLine: { height: 1, flex: 1 },
   gap: { height: 8 },

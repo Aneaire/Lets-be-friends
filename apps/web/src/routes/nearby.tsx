@@ -2,16 +2,36 @@ import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useAuth } from '@clerk/react'
 import { useMutation, useQuery } from 'convex/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, MapPin, RotateCcw } from 'lucide-react'
-import { activityCategoriesMatch, activityCategoryOptions, friendStrengths } from '@lets-be-friends/shared'
+import { ArrowLeft, MapPin, RotateCcw, Search } from 'lucide-react'
+import {
+  activityCategoriesMatch,
+  activityCategoryOptions,
+  categorySuggestionsFromCompanions,
+  friendStrengths,
+  matchesSearchQuery,
+  popularCompanionCategories,
+  type WeeklyAvailabilityWindow,
+} from '@lets-be-friends/shared'
 import { api } from '../../convex/_generated/api'
+import { Button } from '../design-system/atoms/Button'
 import { RequireSignedIn } from '../features/auth/RequireSignedIn'
 import { EmptyState } from '../design-system/molecules/FeedbackState'
-import { SearchField } from '../design-system/molecules/SearchField'
 import { CompanionListItem, type DiscoveryCompanion } from '../design-system/organisms/CompanionListItem'
 import { ApproximateLocationMap } from '../design-system/organisms/ApproximateLocationMap'
+import { CategorySearchField } from '../features/discovery/CategorySearchField'
 import { NearbyOriginActions, type NearbyOriginMode } from '../features/discovery/NearbyOriginActions'
 import {
+  availabilityFilterMatches,
+  availabilityFilterOptions,
+  nearbyPriceOptions,
+  nextNearbyRadius,
+  priceFilterMatches,
+  priceFilterLabel,
+  type AvailabilityFilter,
+  type NearbyPricePesos,
+} from '../features/discovery/nearbyFilters'
+import {
+  distanceKm,
   geolocationErrorMessage,
   nearbyRadiusOptions,
   roundCoordinates,
@@ -51,6 +71,8 @@ type NearbyCompanion = {
   longitude?: number
   bio?: string
   verified?: boolean
+  hourlyRateCentavos?: number
+  weeklyAvailability?: WeeklyAvailabilityWindow[]
 }
 
 export function NearbySearchPage() {
@@ -66,7 +88,11 @@ export function NearbySearchPage() {
   const [category, setCategory] = useState('')
   const [strength, setStrength] = useState('')
   const [bookableOnly, setBookableOnly] = useState(false)
+  const [whenFilter, setWhenFilter] = useState<AvailabilityFilter>('any')
+  const [priceMax, setPriceMax] = useState<NearbyPricePesos>(0)
   const [query, setQuery] = useState('')
+  const [searchNotice, setSearchNotice] = useState('')
+  const [mapCenter, setMapCenter] = useState<Coordinates | null>(null)
   const [locationStatus, setLocationStatus] = useState('Use your location or place a travel pin to begin.')
 
   // Members already share an approximate location during onboarding. When it
@@ -96,23 +122,48 @@ export function NearbySearchPage() {
   )
 
   const filtered = useMemo(() => {
-    const searchTerm = query.trim().toLowerCase()
     return companions.filter((companion) => {
       if (mode !== 'all' && companion.mode !== mode && !(mode === 'online' && companion.mode === 'both')) return false
       if (category && !(companion.categories ?? []).some((value) => activityCategoriesMatch(value, category))) return false
       if (strength && !companion.strengths.includes(strength)) return false
       if (bookableOnly && !companion.bookable) return false
-      if (!searchTerm) return true
-      return [
+      if (!availabilityFilterMatches(companion.weeklyAvailability, whenFilter)) return false
+      if (!priceFilterMatches(companion.hourlyRateCentavos, priceMax)) return false
+      return matchesSearchQuery(query, [
         companion.displayName,
         companion.city,
         companion.intro,
-        companion.bio ?? '',
+        companion.bio,
         ...(companion.strengths ?? []),
         ...(companion.categories ?? []),
-      ].join(' ').toLowerCase().includes(searchTerm)
+      ])
     })
-  }, [bookableOnly, category, companions, mode, query, strength])
+  }, [bookableOnly, category, companions, mode, priceMax, query, strength, whenFilter])
+
+  const categorySuggestions = useMemo(
+    () => categorySuggestionsFromCompanions(companions, query),
+    [companions, query],
+  )
+  const popularCategories = useMemo(() => popularCompanionCategories(companions), [companions])
+  const nextRadius = nextNearbyRadius(radiusKm)
+  const hasActiveFilters = mode !== 'all'
+    || category !== ''
+    || strength !== ''
+    || bookableOnly
+    || whenFilter !== 'any'
+    || priceMax !== 0
+    || query.trim() !== ''
+  const mapMoved = Boolean(
+    location
+    && mapCenter
+    && distanceKm(location, mapCenter) > 0.5,
+  )
+
+  const selectCategorySuggestion = (next: string) => {
+    setCategory(next)
+    setQuery('')
+    setSearchNotice(`${next} selected. The map and results now show Companions who offer it.`)
+  }
 
   const mapPeople = useMemo(() => filtered
     .filter((companion) => typeof companion.distanceKm === 'number'
@@ -138,7 +189,25 @@ export function NearbySearchPage() {
     setCategory('')
     setStrength('')
     setBookableOnly(false)
+    setWhenFilter('any')
+    setPriceMax(0)
     setQuery('')
+    setSearchNotice('')
+  }
+
+  const widenSearch = () => {
+    if (!nextRadius) return
+    setRadiusKm(nextRadius)
+    setLocationStatus(`Showing approved Companions within ${nextRadius} km.`)
+  }
+
+  const searchMapArea = () => {
+    if (!mapCenter) return
+    const next = roundCoordinates(mapCenter)
+    setLocation(next)
+    setMapCenter(next)
+    setOriginMode('map')
+    setLocationStatus(`Searching around the map area within ${radiusKm} km.`)
   }
 
   const useCurrentLocation = () => {
@@ -206,12 +275,20 @@ export function NearbySearchPage() {
 
         <div className="nearby-search-filterbar" role="region" aria-label="Nearby search filters">
           <div className="nearby-filter-search">
-            <SearchField
+            <CategorySearchField
               label="Search nearby Companions"
               value={query}
-              onChange={setQuery}
+              onChange={(value) => {
+                setQuery(value)
+                setSearchNotice('')
+              }}
+              onSelectCategory={selectCategorySuggestion}
+              suggestions={categorySuggestions}
+              popularCategories={popularCategories}
+              popularLabel="Popular near you"
               placeholder="Search people or activities"
             />
+            <p className="sr-only" aria-live="polite">{searchNotice}</p>
           </div>
 
           <label className="nearby-filter-field">
@@ -240,6 +317,32 @@ export function NearbySearchPage() {
           </label>
 
           <label className="nearby-filter-field">
+            <span>When</span>
+            <select
+              aria-label="Availability"
+              value={whenFilter}
+              onChange={(event) => setWhenFilter(event.currentTarget.value as AvailabilityFilter)}
+            >
+              {availabilityFilterOptions.map((option) => (
+                <option key={option.value} value={option.value}>{option.label}</option>
+              ))}
+            </select>
+          </label>
+
+          <label className="nearby-filter-field">
+            <span>Rate</span>
+            <select
+              aria-label="Hourly rate"
+              value={priceMax}
+              onChange={(event) => setPriceMax(Number(event.currentTarget.value) as NearbyPricePesos)}
+            >
+              {nearbyPriceOptions.map((value) => (
+                <option key={value} value={value}>{priceFilterLabel(value)}</option>
+              ))}
+            </select>
+          </label>
+
+          <label className="nearby-filter-field nearby-filter-field-wide">
             <span>Things to do</span>
             <select aria-label="Things to do" value={category} onChange={(event) => setCategory(event.currentTarget.value)}>
               <option value="">Everything</option>
@@ -247,7 +350,7 @@ export function NearbySearchPage() {
             </select>
           </label>
 
-          <label className="nearby-filter-field">
+          <label className="nearby-filter-field nearby-filter-field-wide">
             <span>Strengths</span>
             <select aria-label="Strengths" value={strength} onChange={(event) => setStrength(event.currentTarget.value)}>
               <option value="">Any</option>
@@ -281,18 +384,32 @@ export function NearbySearchPage() {
             pinnable={originMode === 'custom'}
             people={location ? mapPeople : []}
             onSelectPerson={(key) => navigate({ to: '/companion-profile', search: { companionProfileId: key } })}
+            onMoveEnd={setMapCenter}
             onChange={(next) => {
               setLocation(next)
+              setMapCenter(next)
               setOriginMode('custom')
               setLocationStatus(`Travel pin updated. Showing approved Companions within ${radiusKm} km.`)
             }}
             title={location
-              ? `${originMode === 'custom' ? 'Travel pin' : originMode === 'saved' ? 'Your saved location' : 'Current location'} · ${radiusKm} km`
+              ? `${originMode === 'custom'
+                ? 'Travel pin'
+                : originMode === 'map'
+                  ? 'Map area'
+                  : originMode === 'saved'
+                    ? 'Your saved location'
+                    : 'Current location'} · ${radiusKm} km`
               : 'Choose a search area'}
             description={location
               ? 'Locations are approximate. Select a person to review their full profile.'
               : 'Use your location to update your saved approximate area, or place a pin that stays in this browser session.'}
           />
+          {mapMoved && (
+            <button type="button" className="nearby-search-here btn btn-social btn-sm" onClick={searchMapArea}>
+              <Search size={14} aria-hidden="true" />
+              Search this area
+            </button>
+          )}
         </section>
 
         <aside className="nearby-search-results" aria-label="Nearby Companions">
@@ -314,8 +431,27 @@ export function NearbySearchPage() {
             <EmptyState title="Finding nearby people..." />
           ) : filtered.length === 0 ? (
             <EmptyState
-              title="No matches here yet"
-              description="Try a larger radius or reset a filter."
+              title={companions.length === 0 ? 'No one in this area yet' : 'No matches with these filters'}
+              description={companions.length === 0
+                ? 'Try a larger radius, or browse everyone outside the map.'
+                : whenFilter !== 'any'
+                  ? 'Only Companions who shared a weekly schedule can match a time filter. Widen the area or clear a filter.'
+                  : 'Widen the area, clear a filter, or browse everyone outside the map.'}
+              action={(
+                <div className="nearby-empty-actions">
+                  {hasActiveFilters && (
+                    <Button intent="social" size="small" onClick={resetFilters}>
+                      Clear filters
+                    </Button>
+                  )}
+                  {nextRadius && (
+                    <Button intent={hasActiveFilters ? 'neutral' : 'social'} size="small" onClick={widenSearch}>
+                      Search {nextRadius} km
+                    </Button>
+                  )}
+                  <Link to="/discover" className="btn btn-neutral btn-sm">See all people</Link>
+                </div>
+              )}
             />
           ) : (
             <div className="nearby-results-list">

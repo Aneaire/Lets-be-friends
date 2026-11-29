@@ -142,6 +142,88 @@ export function activityCategoriesMatch(left: string, right: string) {
   return normalizeActivityCategory(left).toLocaleLowerCase() === normalizeActivityCategory(right).toLocaleLowerCase()
 }
 
+const searchWordPattern = /[\p{L}\p{N}]+/gu
+
+/**
+ * Splits free text into locale-lowercased words so a query such as
+ * "deep clean" can still match "Deep cleaning".
+ */
+export function searchWords(value: string) {
+  return value.toLocaleLowerCase().match(searchWordPattern) ?? []
+}
+
+/**
+ * Matches every word in the query against the start of any word in the
+ * supplied fields. Prefix matching keeps partial category and city names
+ * useful ("clean" finds "Cleaning and tidying") while still requiring all
+ * query words, so "cebu coffee" narrows to people in Cebu who offer coffee.
+ */
+export function matchesSearchQuery(query: string, fields: ReadonlyArray<string | null | undefined>) {
+  const terms = searchWords(query)
+  if (terms.length === 0) return true
+  const words = searchWords(fields.filter((field): field is string => typeof field === 'string').join(' '))
+  return terms.every((term) => words.some((word) => word.startsWith(term)))
+}
+
+export type CategorySearchSuggestion = {
+  category: string
+  count: number
+}
+
+export const minimumCategorySuggestionLength = 2
+export const maximumCategorySuggestions = 5
+export const maximumPopularCategories = 4
+
+/**
+ * Counts the categories people actually offer, ordered by how many offer them.
+ * Remembered categories and the "Everything" filter label are excluded.
+ */
+export function companionCategoryCounts(
+  companions: ReadonlyArray<{ categories?: readonly string[] | null }>,
+): CategorySearchSuggestion[] {
+  const counts = new Map<string, number>()
+  for (const companion of companions) {
+    const seen = new Set<string>()
+    for (const value of companion.categories ?? []) {
+      if (typeof value !== 'string' || activityCategoryValidationError(value)) continue
+      const category = normalizeActivityCategory(value)
+      if (category.toLocaleLowerCase() === allActivityCategoryLabel.toLocaleLowerCase()) continue
+      const key = category.toLocaleLowerCase()
+      if (seen.has(key)) continue
+      seen.add(key)
+      counts.set(category, (counts.get(category) ?? 0) + 1)
+    }
+  }
+  return [...counts.entries()]
+    .map(([category, count]) => ({ category, count }))
+    .sort((left, right) => right.count - left.count || left.category.localeCompare(right.category))
+}
+
+/**
+ * Category choices worth offering under a search field while someone types.
+ * Every suggestion is backed by people in the current results.
+ */
+export function categorySuggestionsFromCompanions(
+  companions: ReadonlyArray<{ categories?: readonly string[] | null }>,
+  query: string,
+  limit: number = maximumCategorySuggestions,
+): CategorySearchSuggestion[] {
+  const term = query.trim()
+  if (term.length < minimumCategorySuggestionLength) return []
+  return companionCategoryCounts(companions)
+    .filter(({ category }) => matchesSearchQuery(term, [category]))
+    .slice(0, Math.max(0, limit))
+}
+
+/** The most offered categories, used when the search field is empty. */
+export function popularCompanionCategories(
+  companions: ReadonlyArray<{ categories?: readonly string[] | null }>,
+  limit: number = maximumPopularCategories,
+): CategorySearchSuggestion[] {
+  return companionCategoryCounts(companions).slice(0, Math.max(0, limit))
+}
+
+
 export const bookingStatuses = [
   'draft',
   'verification_required',

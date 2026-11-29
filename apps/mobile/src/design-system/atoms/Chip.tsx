@@ -3,9 +3,10 @@ import { Pressable, StyleSheet } from 'react-native'
 import { useAppTheme } from '@/theme/ThemeProvider'
 import { AppText } from '@/design-system/atoms/Typography'
 
-export function Chip({ label, selected = false, onPress, accent = 'social', accessibilityLabel }: { label: string; selected?: boolean; onPress?: () => void; accent?: 'social' | 'self'; accessibilityLabel?: string }) {
+export function Chip({ label, selected = false, onPress, accent = 'social', accessibilityLabel }: { label: string; selected?: boolean; onPress?: () => void; accent?: 'social' | 'self' | 'inverse'; accessibilityLabel?: string }) {
   const theme = useAppTheme()
-  const accentColor = accent === 'self' ? theme.colors.selfControl : theme.colors.socialControl
+  const accentColor = accent === 'inverse' ? theme.colors.inverse : accent === 'self' ? theme.colors.selfControl : theme.colors.socialControl
+  const selectedTextColor = accent === 'inverse' ? theme.colors.inverseText : theme.colors.accentText
 
   if (!onPress) {
     return (
@@ -28,7 +29,7 @@ export function Chip({ label, selected = false, onPress, accent = 'social', acce
         { borderColor: selected ? accentColor : theme.colors.border, backgroundColor: selected ? accentColor : theme.colors.surface },
         pressed && styles.pressed,
       ]}>
-      <AppText variant="caption" color={selected ? theme.colors.accentText : theme.colors.text}>{label}</AppText>
+      <AppText variant="caption" color={selected ? selectedTextColor : theme.colors.text}>{label}</AppText>
     </Pressable>
   )
 }
