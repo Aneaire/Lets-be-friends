@@ -117,8 +117,8 @@ export const onboardingMemberJourney: Array<[string, string]> = [
 ]
 
 export const onboardingCompanionJourney: Array<[string, string]> = [
+  ['Verify your identity', 'Securely submit a government ID and a current camera selfie. Identity is the only review step.'],
   ['Set up your Companion profile', 'Describe the work or skills you can offer, your session format, activities, and rate.'],
-  ['Complete identity and safety review', 'Identity is the only review step. Your profile stays hidden until it is approved.'],
   ['Receive approval for public discovery', 'Approval makes your Companion profile visible to members.'],
   ['Help, earn, and connect', 'Accept or decline booking requests, coordinate safely, and earn from completed experiences. You can still book other Companions.'],
 ]

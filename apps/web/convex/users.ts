@@ -51,6 +51,7 @@ export const publicProfile = query({
       displayName: user.displayName,
       username: user.username,
       bio: user.bio,
+      thingsToKnow: user.thingsToKnow,
       onboardingCategories: user.onboardingCategories ?? [],
       profileImageUrl: await profileImageUrl(ctx, user),
       identityVerified: hasCurrentIdentityApproval(user),
@@ -301,6 +302,7 @@ export const updateProfile = mutation({
     lastName: v.optional(v.string()),
     onboardingCategories: v.optional(v.array(v.string())),
     bio: v.optional(v.string()),
+    thingsToKnow: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const clerkUserId = await getClerkUserId(ctx)
@@ -318,6 +320,7 @@ export const updateProfile = mutation({
     const onboardingCategories = categoryResult?.value
 
     const bio = normalizeOptional(args.bio, 500)
+    const thingsToKnow = normalizeOptional(args.thingsToKnow, 500)
     const existing = await ctx.db.query('users').withIndex('by_clerk_user_id', (q) => q.eq('clerkUserId', clerkUserId)).unique()
 
     if (existing) {
@@ -327,6 +330,7 @@ export const updateProfile = mutation({
         ...(args.lastName !== undefined ? { lastName } : {}),
         ...(args.onboardingCategories !== undefined ? { onboardingCategories } : {}),
         bio,
+        ...(args.thingsToKnow !== undefined ? { thingsToKnow } : {}),
         updatedAt: now,
       })
       const companionProfile = await ctx.db.query('companionProfiles').withIndex('by_user', (q) => q.eq('userId', existing._id)).first()
@@ -342,6 +346,7 @@ export const updateProfile = mutation({
       lastName,
       onboardingCategories,
       bio,
+      ...(thingsToKnow !== undefined ? { thingsToKnow } : {}),
       role: existingAdmin ? 'member' : 'admin',
       verificationStatus: 'not_started',
       suspended: false,

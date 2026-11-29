@@ -88,6 +88,7 @@ export function ReadyProfile({
       displayName={model.displayName}
       username={model.username}
       bio={model.bio}
+      thingsToKnow={model.thingsToKnow}
       imageUrl={model.imageUrl}
       interests={model.interests}
       memberSince={model.memberSince}

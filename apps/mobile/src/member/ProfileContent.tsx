@@ -41,6 +41,7 @@ export function SignedInProfileContent({
   displayName,
   username,
   bio,
+  thingsToKnow,
   imageUrl,
   interests,
   memberSince,
@@ -71,6 +72,7 @@ export function SignedInProfileContent({
   displayName: string
   username: string
   bio: string
+  thingsToKnow?: string
   imageUrl?: string
   interests: string[]
   memberSince: string
@@ -142,6 +144,12 @@ export function SignedInProfileContent({
       <View style={[styles.card, { borderColor: theme.colors.border, backgroundColor: theme.colors.surfaceRaised }]}>
         <AppText style={styles.sectionTitle}>About</AppText>
         <AppText style={styles.profileBody}>{bio || 'No bio added yet.'}</AppText>
+        {thingsToKnow ? (
+          <View style={styles.fact}>
+            <AppText style={styles.fieldLabel} color={theme.colors.textMuted}>THINGS YOU SHOULD KNOW ABOUT ME</AppText>
+            <AppText style={styles.profileBody}>{thingsToKnow}</AppText>
+          </View>
+        ) : null}
         {interests.length > 0 ? (
           <View style={styles.fact}>
             <AppText style={styles.fieldLabel} color={theme.colors.textMuted}>INTERESTED IN</AppText>

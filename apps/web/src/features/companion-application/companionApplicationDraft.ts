@@ -4,10 +4,11 @@ export type CompanionApplicationDraft = {
   hourlyRatePesos: string
   intro: string
   bio: string
+  thingsToKnow: string
   selectedCategories: string[]
 }
 
-const draftVersion = 2
+const draftVersion = 3
 
 export function companionApplicationDraftKey(userId: string) {
   return `lbf:companion-application-draft:v${draftVersion}:${userId}`
@@ -35,7 +36,7 @@ function isCompanionApplicationDraft(value: unknown): value is CompanionApplicat
   if (!value || typeof value !== 'object') return false
   const draft = value as Partial<CompanionApplicationDraft>
   return ['online', 'in_person', 'both'].includes(draft.mode ?? '')
-    && [draft.city, draft.hourlyRatePesos, draft.intro, draft.bio].every((item) => typeof item === 'string')
+    && [draft.city, draft.hourlyRatePesos, draft.intro, draft.bio, draft.thingsToKnow].every((item) => typeof item === 'string')
     && Array.isArray(draft.selectedCategories)
     && draft.selectedCategories.every((item) => typeof item === 'string')
 }

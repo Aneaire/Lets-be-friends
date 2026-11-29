@@ -74,6 +74,7 @@ function ProfilePage() {
   const profileImageUrl = viewer?.profileImageUrl ?? ''
   const username = viewer?.username ?? ''
   const bio = viewer?.bio ?? ''
+  const thingsToKnow = viewer?.thingsToKnow ?? ''
   const interests = viewer?.onboardingCategories ?? []
   const companionStatus = application?.status ?? 'not started'
   const companionCategories = application?.categories ?? []
@@ -181,6 +182,10 @@ function ProfilePage() {
               <div>
                 <dt>Bio</dt>
                 <dd className="profile-about-bio">{bio || 'No bio added yet.'}</dd>
+              </div>
+              <div>
+                <dt>Things you should know about me</dt>
+                <dd className="profile-about-bio">{thingsToKnow || 'Nothing added yet.'}</dd>
               </div>
               {interests.length > 0 && (
                 <div>
@@ -378,7 +383,7 @@ function ProfilePage() {
         open={editOpen}
         onClose={saving ? () => undefined : closeEdit}
         title="Edit profile"
-        description="Name and bio do not need review. Update your picture from your profile photo."
+        description="Name, bio, and personal notes do not need review. Update your picture from your profile photo."
         size="medium"
         className="profile-edit-dialog"
         busy={saving}
@@ -403,6 +408,7 @@ function ProfilePage() {
               await updateProfile({
                 displayName: String(form.get('displayName') || fallbackName),
                 bio: String(form.get('bio') || ''),
+                thingsToKnow: String(form.get('thingsToKnow') || ''),
               })
               setNotice('Profile saved.')
               closeEdit()
@@ -426,6 +432,16 @@ function ProfilePage() {
               className="field min-h-32"
               maxLength={500}
               placeholder="For example: I can help you practice a new language, and I make everyday errands more fun."
+            />
+          </label>
+          <label className="field-row">
+            <span className="label">Things you should know about me <span className="label-aux">optional</span></span>
+            <textarea
+              name="thingsToKnow"
+              defaultValue={thingsToKnow}
+              className="field min-h-24"
+              maxLength={500}
+              placeholder="For example: I use a wheelchair, I am hard of hearing, or I need plans confirmed a day ahead."
             />
           </label>
         </form>

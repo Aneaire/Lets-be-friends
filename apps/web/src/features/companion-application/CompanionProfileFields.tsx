@@ -78,6 +78,22 @@ export function CompanionProfileFields({
       </label>
 
       <label className="field-row">
+        <span className="label">Things you should know about me <span className="label-aux">optional, up to 500 characters</span></span>
+        <Textarea
+          maxLength={companionProfileDefaults.bioMaxLength}
+          value={values.thingsToKnow}
+          onChange={(event) => onChange({ thingsToKnow: event.currentTarget.value })}
+          className="min-h-24"
+          placeholder="For example: I use a wheelchair, I am hard of hearing, or I need plans confirmed a day ahead."
+          aria-describedby="companion-things-to-know-help companion-things-to-know-count"
+        />
+        <span className="companion-field-help-row">
+          <span id="companion-things-to-know-help" className="field-row-help">Practical details members should plan around, such as access needs or communication preferences.</span>
+          <span id="companion-things-to-know-count" className="field-row-help tabular">{values.thingsToKnow.length}/500</span>
+        </span>
+      </label>
+
+      <label className="field-row">
         <span className="label">What work or skills could you share? <span className="label-aux">required, 40 to 500 characters</span></span>
         <Textarea
           required

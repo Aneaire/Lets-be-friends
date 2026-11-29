@@ -227,6 +227,7 @@ export const getPublic = query({
       firstName: user.firstName ?? user.displayName,
       profileImageUrl: await profileImageUrl(ctx, user),
       bio: user.bio,
+      thingsToKnow: user.thingsToKnow,
       bookable: hasConfiguredCompanionHourlyRate(companion.hourlyRateCentavos),
       viewerCanBook: canBookCompanion(viewer ? String(viewer._id) : null, String(companion.userId)),
       viewerBookingEligibility: bookingEligibility(
@@ -313,6 +314,7 @@ export const myApplication = query({
 })
 
 const BIO_MAX_LENGTH = 500
+const THINGS_TO_KNOW_MAX_LENGTH = 500
 const INTRO_MAX_LENGTH = 500
 const EARNING_MOTIVATION_MAX_LENGTH = 1000
 
@@ -327,6 +329,7 @@ export const submitApplication = mutation({
     hourlyRateCentavos: v.number(),
     applicationNote: v.optional(v.string()),
     bio: v.optional(v.string()),
+    thingsToKnow: v.optional(v.string()),
     earningMotivation: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
@@ -338,6 +341,10 @@ export const submitApplication = mutation({
     const bio = args.bio?.trim() ? args.bio.trim() : undefined
     if (bio !== undefined && bio.length > BIO_MAX_LENGTH) {
       throw new ConvexError(`Tell me about yourself must be ${BIO_MAX_LENGTH} characters or fewer`)
+    }
+    const thingsToKnow = args.thingsToKnow?.trim() ? args.thingsToKnow.trim() : undefined
+    if (thingsToKnow !== undefined && thingsToKnow.length > THINGS_TO_KNOW_MAX_LENGTH) {
+      throw new ConvexError(`Things you should know about me must be ${THINGS_TO_KNOW_MAX_LENGTH} characters or fewer`)
     }
     const earningMotivation = args.earningMotivation?.trim() ? args.earningMotivation.trim() : undefined
     if (earningMotivation !== undefined && earningMotivation.length > EARNING_MOTIVATION_MAX_LENGTH) {
@@ -356,7 +363,7 @@ export const submitApplication = mutation({
     if (!hasCurrentUnifiedAcceptance(viewer)) {
       throw new ConvexError('Accept the current location consent, Terms, Privacy Policy, and identity terms before applying as a Companion')
     }
-    const { bio: _bio, ...applicationArgs } = args
+    const { bio: _bio, thingsToKnow: _thingsToKnow, ...applicationArgs } = args
     // New Companion profiles skip profile review. Identity and safety review is
     // the only review step, and discovery stays hidden until identity is approved.
     const patch = {
@@ -375,6 +382,9 @@ export const submitApplication = mutation({
     }
     if (args.bio !== undefined && bio !== viewer.bio) {
       await ctx.db.patch(viewer._id, { bio, updatedAt: now })
+    }
+    if (args.thingsToKnow !== undefined && thingsToKnow !== viewer.thingsToKnow) {
+      await ctx.db.patch(viewer._id, { thingsToKnow, updatedAt: now })
     }
     const companionProfileId = existing
       ? (await ctx.db.patch(existing._id, patch), existing._id)

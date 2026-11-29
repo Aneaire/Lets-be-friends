@@ -150,7 +150,16 @@ describe('profile hero actions menu', () => {
 
     expect(screen.queryByRole('menuitem', { name: 'Edit profile' })).toBeNull()
     expect(screen.getByRole('dialog', { name: 'Edit profile' })).toBeTruthy()
+    expect(screen.getByLabelText(/Things you should know about me/i)).toBeTruthy()
     expect(document.querySelector('input[type="file"]')).toBeNull()
+  })
+
+  it('displays Things you should know about me in the About section', () => {
+    state.viewer = { ...state.viewer, thingsToKnow: 'I need plans confirmed a day ahead.' }
+    render(<ProfilePage />)
+
+    expect(screen.getByText('Things you should know about me')).toBeTruthy()
+    expect(screen.getByText('I need plans confirmed a day ahead.')).toBeTruthy()
   })
 
   it('opens the post-style photo composer from the profile picture', () => {

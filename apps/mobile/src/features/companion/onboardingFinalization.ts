@@ -4,14 +4,8 @@ import {
   validateActivityCategories,
 } from '@lets-be-friends/shared'
 
-import {
-  validateCompanionApplication,
-  type CompanionApplicationForm,
-} from '@/data/companionTools'
-import { mergeOnboardingCategoriesIntoForm } from '@/features/companion/onboardingCompanionApplication'
-
 export type OnboardingGoal = 'member' | 'companion'
-export type FinalizeIntent = 'submit-profile' | 'complete'
+export type FinalizeIntent = 'complete'
 export type FinalizeErrorCode =
   | 'username'
   | 'location'
@@ -36,9 +30,8 @@ export function onboardingLocationPreview(location: { latitude: number; longitud
 
 // Name step validation shared by the welcome guide screen (early feedback on
 // the name step) and the finalizer (last defense before persistence). Mirrors
-// the web profile step: first and last name for every new account, plus a
-// short bio for members. Companions keep their introduction in the
-// application form instead.
+// the web profile step: first and last name plus a short public bio for every
+// new account, whichever path they choose.
 export type OnboardingProfileValidation =
   | { ok: true; cleanFirstName: string; cleanLastName: string; cleanBio: string }
   | { ok: false; message: string }
@@ -55,7 +48,7 @@ export function validateOnboardingProfile(input: {
     return { ok: false, message: 'Enter your first and last name.' }
   }
   const cleanBio = input.bio?.trim() ?? ''
-  if (input.goal !== 'companion' && !cleanBio) {
+  if (!cleanBio) {
     return {
       ok: false,
       message: 'Add a short bio about the skills, talents, or everyday help you can share.',
@@ -78,12 +71,10 @@ export type FinalizeDeps = {
   goal: OnboardingGoal
   firstName: string
   lastName: string
-  // Public member introduction collected in the name step. Companions keep
-  // their introduction inside the Companion application instead.
+  // Public introduction collected in the name step, saved for both paths.
   bio?: string
+  thingsToKnow?: string
   categories: string[]
-  applicationForm: CompanionApplicationForm
-  hasApplication: boolean
   claimUsername: (args: { username: string }) => Promise<unknown>
   saveOnboardingLocationAndConsent: (args: {
     latitude: number
@@ -101,26 +92,28 @@ export type FinalizeDeps = {
     firstName: string
     lastName: string
     bio?: string
+    thingsToKnow?: string
     onboardingCategories?: string[]
   }) => Promise<unknown>
-  submitApplication: (args: unknown) => Promise<unknown>
   completeOnboarding: (args: { goal: OnboardingGoal }) => Promise<unknown>
   policyVersion: string
 }
 
 // Production finalization flow for the mobile welcome guide. Both the Terms
 // and Privacy acceptances are required; a single box is never enough.
-// Validation runs before any persistence, Companion submission runs before
-// completion, and a failed submission never completes onboarding, so no work
-// is silently lost. Policy-only reacceptance for an existing Companion
-// profile skips category validation and profile writes entirely.
+// Validation runs before any persistence, so no work is silently lost. The
+// Companion profile is set up on the Companion screen after the guide, so
+// completion never waits on profile fields. Policy-only reacceptance for an
+// existing Companion profile skips category validation and profile writes.
 export async function finalizeOnboarding(
   intent: FinalizeIntent,
   deps: FinalizeDeps,
-): Promise<{ submittedApplication: boolean }> {
-  // Legacy callers may still pass 'later'. Treat it as completion, except a
-  // new Companion must always submit a profile first.
+): Promise<void> {
+  // Legacy callers may still pass 'later'. Both intents complete the guide.
   const normalizedIntent = ((intent as string) === 'later' ? 'complete' : intent) as FinalizeIntent
+  if (normalizedIntent !== 'complete') {
+    throw new FinalizeError('completion', 'Your welcome guide could not be completed. Please try again.')
+  }
   if (!deps.usernameReady) throw new FinalizeError('username', 'Choose an available username before finishing.')
   if (!deps.location) throw new FinalizeError('location', 'Add your approximate location before finishing.')
   const acceptanceSatisfied = deps.alreadyAccepted || (deps.termsAccepted && deps.privacyAccepted)
@@ -128,15 +121,10 @@ export async function finalizeOnboarding(
     throw new FinalizeError('acceptance', 'Agree to both the Terms and Conditions and the Privacy Policy in the final step before continuing.')
   }
 
-  // An existing Companion profile means policy-only reacceptance: never
-  // validate categories, never touch the profile, never submit silently.
-  // Previously completed accounts pass policyOnly explicitly, so reacceptance
-  // never depends on category data or profile existence.
-  const needsProfileWork = deps.goal === 'companion' && !deps.hasApplication && !deps.policyOnly
-  if (needsProfileWork && normalizedIntent !== 'submit-profile') {
-    throw new FinalizeError('application', 'Save your Companion profile to finish. Your profile is required before completion.')
-  }
-  const categoryResult = needsProfileWork
+  // Companion activity categories come from the path step and are saved with
+  // the profile so the Companion screen opens with them already chosen.
+  // Policy-only reacceptance never touches them.
+  const categoryResult = deps.goal === 'companion' && !deps.policyOnly
     ? validateActivityCategories(deps.categories, maximumOnboardingActivityCategories)
     : null
   if (categoryResult && (!categoryResult.ok || categoryResult.value.length === 0)) {
@@ -160,13 +148,6 @@ export async function finalizeOnboarding(
     savedProfile = validation
   }
 
-  const wantsSubmit = normalizedIntent === 'submit-profile' && deps.goal === 'companion' && !deps.hasApplication && !deps.policyOnly
-  const mergedForm = wantsSubmit ? mergeOnboardingCategoriesIntoForm(deps.applicationForm, deps.categories) : deps.applicationForm
-  const validatedApplication = wantsSubmit ? validateCompanionApplication(mergedForm) : null
-  if (validatedApplication && !validatedApplication.ok) {
-    throw new FinalizeError('application', validatedApplication.message)
-  }
-
   // The raw device fix goes to the server, which applies its own jitter
   // before storing. Rounding here would only quantize the fix without
   // hiding it, so the preview rounds for display while the save stays raw.
@@ -187,14 +168,15 @@ export async function finalizeOnboarding(
       identityVersion: deps.policyVersion,
     })
     // Every non-policy-only save composes the public display name from the
-    // confirmed name step, mirroring the web profile step. Members also save
-    // their bio here; Companions keep theirs in the application payload.
+    // confirmed name step, mirroring the web profile step. The public bio is
+    // saved for both paths.
     if (!deps.policyOnly && savedProfile && savedProfile.ok) {
       await deps.updateProfile({
         displayName: `${savedProfile.cleanFirstName} ${savedProfile.cleanLastName}`,
         firstName: savedProfile.cleanFirstName,
         lastName: savedProfile.cleanLastName,
-        ...(deps.goal === 'member' ? { bio: deps.bio?.trim() } : {}),
+        bio: savedProfile.cleanBio,
+        thingsToKnow: deps.thingsToKnow?.trim() || undefined,
         ...(categoryResult?.ok ? { onboardingCategories: categoryResult.value } : {}),
       })
     }
@@ -203,23 +185,9 @@ export async function finalizeOnboarding(
     throw new FinalizeError('persistence', 'Your welcome guide could not be saved. Please review your choices and try again.')
   }
 
-  let submittedApplication = false
-  if (validatedApplication?.ok) {
-    try {
-      await deps.submitApplication(validatedApplication.value)
-      submittedApplication = true
-    } catch {
-      throw new FinalizeError(
-        'application',
-        'Your Companion profile could not be saved. Review the details and try again.',
-      )
-    }
-  }
-
   try {
     await deps.completeOnboarding({ goal: deps.goal })
   } catch {
     throw new FinalizeError('completion', 'Your welcome guide could not be completed. Please try again.')
   }
-  return { submittedApplication }
 }

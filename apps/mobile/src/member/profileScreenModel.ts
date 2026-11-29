@@ -39,6 +39,7 @@ export function buildProfileScreenModel(input: {
     displayName: profile.name,
     username: profile.username === 'Username not chosen' ? '' : profile.username,
     bio: input.viewer.bio ?? '',
+    thingsToKnow: input.viewer.thingsToKnow ?? '',
     imageUrl: profile.imageUrl,
     interests: input.viewer.onboardingCategories ?? [],
     memberSince: profile.memberSince,

@@ -1,10 +1,8 @@
 import {
   currentPolicyVersion,
   extractConvexErrorMessage,
-  friendStrengths,
   hasCurrentUnifiedAcceptance,
   maximumActivityCategoryLength,
-  maximumCompanionActivityCategories,
   maximumOnboardingActivityCategories,
   normalizeUsername,
   policyDocuments,
@@ -25,7 +23,6 @@ import { mobileApi } from '@/backend/client'
 import { ActionButton } from '@/design-system/atoms/ActionButton'
 import { AppIcon } from '@/design-system/atoms/AppIcon'
 import { OnboardingActionRow } from '@/features/onboarding/OnboardingActionRow'
-import { Chip } from '@/design-system/atoms/Chip'
 import { showAppToast, useAppToastMessage } from '@/design-system/molecules/AppToast'
 import { Screen } from '@/design-system/templates/Screen'
 import { PageSkeleton } from '@/design-system/templates/PageSkeleton'
@@ -40,20 +37,10 @@ import { useMobileMember } from '@/member/MobileMember'
 import { initialOnboardingStep, onboardingDecision } from '@/member/onboarding'
 import { ActivityCategoryBrowser } from '@/features/companion/ActivityCategoryBrowser'
 import {
-  COMPANION_BIO_PLACEHOLDER,
-  type CompanionApplicationForm,
-  type CompanionMode,
-} from '@/data/companionTools'
-import {
   clampOnboardingStep,
-  defaultOnboardingCompanionForm,
-  hasSubmittedCompanionApplication,
-  mergeOnboardingCategoriesIntoForm,
-  onboardingCompanionIdentityFollowupCopy,
   onboardingCompanionEarningCopy,
+  onboardingCompanionIdentityFollowupCopy,
   onboardingCompanionJourney,
-  onboardingCompanionReviewNotice,
-  onboardingCompanionStatusPresentation,
   onboardingMaxStep,
   onboardingMemberJourney,
   onboardingTotalSteps,
@@ -132,6 +119,7 @@ function ConnectedOnboarding({
   const [firstName, setFirstName] = useState(() => viewer.firstName || existingName.firstName)
   const [lastName, setLastName] = useState(() => viewer.lastName || existingName.lastName)
   const [bio, setBio] = useState(() => viewer.bio || '')
+  const [thingsToKnow, setThingsToKnow] = useState(() => viewer.thingsToKnow || '')
   const [categories, setCategories] = useState<string[]>(viewer.onboardingCategories ?? [])
   const [customCategory, setCustomCategory] = useState('')
   const [categoryError, setCategoryError] = useState('')
@@ -178,8 +166,6 @@ function ConnectedOnboarding({
     verification,
     identityEligible: viewer.identityEligible,
   })
-  const existingApplication = useQuery(mobileApi.companions.myApplication, {})
-  const submitApplication = useMutation(mobileApi.companions.submitApplication)
   const referral = useQuery(mobileApi.referrals.myReferral, {})
   const attributeReferral = useMutation(mobileApi.referrals.attributeReferral)
   const [referralHidden, setReferralHidden] = useState(false)
@@ -191,18 +177,6 @@ function ConnectedOnboarding({
     onboardingCompletedAt: viewer.onboardingCompletedAt,
     hidden: referralHidden,
   })
-  const [applicationForm, setApplicationForm] = useState<CompanionApplicationForm>(() => (
-    defaultOnboardingCompanionForm({ bio: viewer.bio, categories: viewer.onboardingCategories })
-  ))
-  const [applicationError, setApplicationError] = useState<string | null>(null)
-  const [applicationSubmitted, setApplicationSubmitted] = useState(false)
-  const [customApplicationCategory, setCustomApplicationCategory] = useState('')
-  const [customApplicationCategoryError, setCustomApplicationCategoryError] = useState('')
-  const hasApplication = hasSubmittedCompanionApplication(existingApplication, applicationSubmitted)
-  const applicationLoading = existingApplication === undefined && !applicationSubmitted
-  const applicationStatus = hasApplication
-    ? onboardingCompanionStatusPresentation(existingApplication, applicationSubmitted)
-    : null
   const normalizedUsername = normalizeUsername(usernameInput)
   const validationError = viewer.username ? null : usernameValidationError(normalizedUsername)
   const availability = useQuery(
@@ -335,14 +309,13 @@ function ConnectedOnboarding({
     }
   }
 
-  async function finishOnboarding(intent: FinalizeIntent = 'complete') {
+  async function finishOnboarding(intent: FinalizeIntent = 'complete', after: 'review' | 'companion' = 'review') {
     if (submitting || submitted) return
     setSubmitting(true)
     setMessage(null)
-    setApplicationError(null)
     setCategoryError('')
     try {
-      const result = await finalizeOnboarding(intent, {
+      await finalizeOnboarding(intent, {
         viewerUsername: viewer.username,
         usernameReady,
         normalizedUsername,
@@ -355,17 +328,14 @@ function ConnectedOnboarding({
         firstName,
         lastName,
         bio,
+        thingsToKnow,
         categories,
-        applicationForm,
-        hasApplication,
         claimUsername: (args) => claimUsername(args),
         saveOnboardingLocationAndConsent: (args) => saveOnboardingLocationAndConsent(args),
         updateProfile: (args) => updateProfile(args),
-        submitApplication: (args) => submitApplication(args as never),
         completeOnboarding: (args) => completeOnboarding(args),
         policyVersion: termsVersion,
       })
-      if (result.submittedApplication) setApplicationSubmitted(true)
 
       // A saved invitation is claimed at the same point as the username,
       // location, and policy acceptance. A failed claim never blocks onboarding.
@@ -384,6 +354,12 @@ function ConnectedOnboarding({
       }
 
       setSubmitted(true)
+      // The next-step cards open Companion setup once the guide completes.
+      if (after === 'companion') {
+        setMessage('Your welcome guide is complete. Opening Companion setup.')
+        router.replace('/companion')
+        return
+      }
       // Approved identities (and submissions where only the safety team can
       // act) finish straight into the app. Everything else opens the private
       // identity check on web, mirroring the web welcome guide. The fixed
@@ -406,13 +382,9 @@ function ConnectedOnboarding({
         router.replace('/profile')
       }
     } catch (error) {
-      if (error instanceof FinalizeError && (error.code === 'application' || error.code === 'categories')) {
-        if (error.code === 'categories') {
-          setCategoryError(error.message)
-          setStep(2)
-        } else {
-          setApplicationError(error.message)
-        }
+      if (error instanceof FinalizeError && error.code === 'categories') {
+        setCategoryError(error.message)
+        setStep(2)
         setMessage(error.message)
       } else {
         setMessage(error instanceof Error ? error.message : 'Your welcome guide could not be saved. Please review your choices and try again.')
@@ -422,8 +394,8 @@ function ConnectedOnboarding({
     }
   }
 
-  // The name step validates early so a missing name or member bio never
-  // reaches the final step, then hands over to the journey explainer.
+  // The name step validates early so a missing name or bio never reaches the
+  // final step, then hands over to the journey explainer.
   function continueFromProfile() {
     const validation = validateOnboardingProfile({ goal, firstName, lastName, bio })
     if (!validation.ok) {
@@ -435,27 +407,7 @@ function ConnectedOnboarding({
   }
 
   function goToFinalStep() {
-    setApplicationForm((current) => mergeOnboardingCategoriesIntoForm(current, categories))
     setStep(5)
-  }
-
-  function editApplicationForm(update: (current: CompanionApplicationForm) => CompanionApplicationForm) {
-    setApplicationError(null)
-    setApplicationForm(update)
-  }
-
-  function addApplicationCustomCategory() {
-    const result = validateActivityCategories(
-      [...applicationForm.categories, customApplicationCategory],
-      maximumCompanionActivityCategories,
-    )
-    if (!result.ok) {
-      setCustomApplicationCategoryError(result.message)
-      return
-    }
-    editApplicationForm((current) => ({ ...current, categories: result.value }))
-    setCustomApplicationCategory('')
-    setCustomApplicationCategoryError('')
   }
 
   function addCustomCategory() {
@@ -491,9 +443,9 @@ function ConnectedOnboarding({
       'Choose your name.',
       'Set your area.',
       'Choose your path.',
-      goal === 'companion' ? 'Confirm your name.' : 'Confirm your public profile.',
+      'Confirm your public profile.',
       goal === 'companion' ? 'How helping and earning works.' : 'What happens before you meet.',
-      'Review and accept.',
+      goal === 'companion' ? 'Verify your identity, then set up your profile.' : 'Verify your identity.',
     ] as const
   )[step]
   const heroCopy = (
@@ -502,10 +454,12 @@ function ConnectedOnboarding({
       'Preview only a rounded area. Nothing is saved until the final step.',
       'Find help or share your everyday Strengths.',
       goal === 'companion'
-        ? 'Add the name members will see. You will add your introduction and activities in the Companion profile step.'
+        ? 'Add the name and short introduction members will see. You will choose your activities in the Companion profile step.'
         : 'Add the name and short introduction you want members to see. A profile photo can be added later from Profile.',
       'Read through what happens next. Nothing here is saved yet.',
-      'Read the Terms and Privacy Policy, agree to both, then finish.',
+      goal === 'companion'
+        ? 'Two steps turn your account into an earning one. Start with the private identity check, then set up your Companion profile.'
+        : 'One step is left before you can book. Verify your identity, then explore or start booking.',
     ] as const
   )[step]
 
@@ -568,6 +522,7 @@ function ConnectedOnboarding({
             notice={referralNotice}
             initialCode={pendingReferralCode}
             autoClaimOnFinish
+            submitIntent="self"
             onSubmit={(code) => void submitReferralCode(code)}
             onSkip={skipReferralPrompt}
             onRemove={() => {
@@ -589,6 +544,9 @@ function ConnectedOnboarding({
         </View>
         <View style={[styles.locationCard, { backgroundColor: theme.colors.surface, borderColor: location ? theme.colors.self : theme.colors.border }]}>
           <AppText variant="bodyStrong">Preview your discovery area</AppText>
+          <AppText variant="caption" color={theme.colors.textMuted}>
+            Tap the map to drop a pin, or use your device location. Nothing is saved until the final step.
+          </AppText>
           {location ? (
             <AppText variant="caption" color={theme.colors.selfText}>
               Approximate preview {onboardingLocationPreview(location).latitude.toFixed(2)}, {onboardingLocationPreview(location).longitude.toFixed(2)}
@@ -604,15 +562,21 @@ function ConnectedOnboarding({
           {locating ? <ActivityIndicator accessibilityLabel="Finding approximate location" color={theme.colors.self} /> : null}
           {locationMessage ? <AppText accessibilityLiveRegion="polite" variant="caption" color={theme.colors.textMuted}>{locationMessage}</AppText> : null}
         </View>
-        {location ? <View style={styles.mapFrame}>
+        <View style={styles.mapFrame}>
           <ProductMap
-            center={onboardingLocationPreview(location)}
-            mapLabel="Your approximate discovery area"
+            center={location ? onboardingLocationPreview(location) : null}
+            pinMode
+            onPickLocation={(next) => {
+              if (submitting || submitted) return
+              setLocation(next)
+              setLocationMessage('Pin placed. Nothing is sent until you accept in the final step. Then the pin is sent once so the server can store only a randomized, rounded nearby point.')
+            }}
+            mapLabel="Your approximate discovery area. Tap to place your pin."
           />
           <AppText variant="caption" color={theme.colors.textMuted}>
             This shows a general area, not an address or meeting point.
           </AppText>
-        </View> : null}
+        </View>
       </View> : null}
 
       {step === 2 ? <View style={styles.section}>
@@ -623,14 +587,14 @@ function ConnectedOnboarding({
           </AppText>
         </View>
         <GoalChoice
-          label="Find a Companion"
+          label="Rent a Friend"
           detail="Find everyday help, friendly company, or someone for a shared plan."
           selected={goal === 'member'}
           onPress={() => setGoal('member')}
           disabled={submitting || submitted}
         />
         <GoalChoice
-          label="Become a Companion"
+          label="Create an account and earn"
           detail="Share your Strengths, choose what you offer, and earn on your terms."
           selected={goal === 'companion'}
           onPress={() => setGoal('companion')}
@@ -709,10 +673,10 @@ function ConnectedOnboarding({
             style={[styles.input, theme.typography.body, { color: theme.colors.text, backgroundColor: theme.colors.surface, borderColor: theme.colors.border, flex: 1 }]}
           />
         </View>
-        {goal !== 'companion' ? <View style={styles.fieldGroup}>
-          <AppText variant="bodyStrong">Bio, required</AppText>
+        <View style={styles.fieldGroup}>
+          <AppText variant="bodyStrong">Tell me about yourself, required</AppText>
           <TextInput
-            accessibilityLabel="Public bio"
+            accessibilityLabel="Tell me about yourself"
             editable={!submitting && !submitted}
             maxLength={500}
             multiline
@@ -723,7 +687,22 @@ function ConnectedOnboarding({
             style={[styles.input, styles.multiline, theme.typography.body, { color: theme.colors.text, backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}
           />
           <AppText variant="caption" color={theme.colors.textMuted}>{bio.length}/500 characters.</AppText>
-        </View> : null}
+        </View>
+        <View style={styles.fieldGroup}>
+          <AppText variant="bodyStrong">Things you should know about me, optional</AppText>
+          <TextInput
+            accessibilityLabel="Things you should know about me"
+            editable={!submitting && !submitted}
+            maxLength={500}
+            multiline
+            onChangeText={setThingsToKnow}
+            placeholder="For example: I use a wheelchair, I am hard of hearing, or I need plans confirmed a day ahead."
+            placeholderTextColor={theme.colors.textMuted}
+            value={thingsToKnow}
+            style={[styles.input, styles.multiline, theme.typography.body, { color: theme.colors.text, backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}
+          />
+          <AppText variant="caption" color={theme.colors.textMuted}>{thingsToKnow.length}/500 characters.</AppText>
+        </View>
       </View> : null}
 
       {step === 4 ? <View style={styles.section}>
@@ -750,200 +729,56 @@ function ConnectedOnboarding({
 
       {step === 5 ? <View style={styles.section}>
         <View style={styles.sectionHeader}>
-          <AppText variant="heading">Privacy and community terms</AppText>
-          <AppText variant="caption" color={theme.colors.textMuted}>Read the Terms and Privacy Policy, agree to both, then finish.</AppText>
-        </View>
-        <View style={[styles.statusCard, { borderColor: theme.colors.border, backgroundColor: theme.colors.surface }]}>
-          <AppText variant="bodyStrong">{identity.finishActionLabel === 'Finish setup' ? 'You are verified and ready.' : 'Next: identity verification'}</AppText>
-          <AppText variant="caption" color={theme.colors.textMuted}>{identity.lede}</AppText>
-          <AppText variant="caption" color={theme.colors.textMuted}>{onboardingCompanionIdentityFollowupCopy}</AppText>
-          {goal === 'companion' ? (
-            <AppText variant="caption" color={theme.colors.textMuted}>{onboardingCompanionEarningCopy}</AppText>
-          ) : null}
+          <AppText variant="heading">
+            {goal === 'companion' && !policyOnly ? 'Verify your identity, then set up your profile' : 'Verify your identity'}
+          </AppText>
+          <AppText variant="caption" color={theme.colors.textMuted}>
+            {goal === 'companion' && !policyOnly
+              ? 'Two steps turn your account into an earning one.'
+              : 'One step is left before you can book.'}
+          </AppText>
         </View>
         {policyOnly ? (
           <View style={[styles.terms, { borderColor: theme.colors.self, backgroundColor: theme.colors.selfSoft }]}>
             <AppText variant="bodyStrong">Your welcome guide is already complete</AppText>
             <AppText variant="caption" color={theme.colors.textMuted}>Accepting again keeps your account setup intact and preserves your original acceptance date.</AppText>
           </View>
-        ) : null}
-        {goal === 'companion' && !policyOnly ? (
-          <View style={styles.applicationForm}>
-            {applicationLoading ? (
-              <View style={styles.applicationLoading}>
-                <ActivityIndicator accessibilityLabel="Checking your Companion application" color={theme.colors.self} />
-                <AppText variant="caption" color={theme.colors.textMuted}>Checking your Companion application.</AppText>
+        ) : (
+          <>
+            <View style={[styles.stepCard, { borderColor: theme.colors.border, backgroundColor: theme.colors.surface }]}>
+              <View style={styles.stepCardHeader}>
+                <AppText variant="label" color={theme.colors.selfText}>01</AppText>
+                <AppText variant="bodyStrong">Verify your identity</AppText>
               </View>
-            ) : applicationStatus ? (
-              <View style={[styles.statusCard, { backgroundColor: theme.colors.selfSoft, borderColor: theme.colors.self }]}>
-                <AppText variant="heading">{applicationStatus.label}</AppText>
-                <AppText variant="caption" color={theme.colors.textMuted}>{applicationStatus.detail}</AppText>
-                <AppText variant="caption" color={theme.colors.textMuted}>{applicationStatus.guidance}</AppText>
-              </View>
-            ) : (
-              <>
-                <View style={styles.sectionHeader}>
+              <AppText variant="caption" color={theme.colors.textMuted}>{identity.lede}</AppText>
+              {goal === 'companion' ? (
+                <AppText variant="caption" color={theme.colors.textMuted}>{onboardingCompanionIdentityFollowupCopy}</AppText>
+              ) : null}
+            </View>
+            {goal === 'companion' ? (
+              <View style={[styles.stepCard, { borderColor: theme.colors.border, backgroundColor: theme.colors.surface }]}>
+                <View style={styles.stepCardHeader}>
+                  <AppText variant="label" color={theme.colors.selfText}>02</AppText>
                   <AppText variant="bodyStrong">Set up your Companion profile</AppText>
-                  <AppText variant="caption" color={theme.colors.textMuted}>Saving happens only after you accept below.</AppText>
                 </View>
-                <View style={styles.fieldGroup}>
-                  <AppText variant="bodyStrong">Session format</AppText>
-                  <View style={styles.chips}>
-                    {([
-                      ['both', 'Online and in-person'],
-                      ['online', 'Online only'],
-                      ['in_person', 'In-person only'],
-                    ] as const).map(([mode, label]) => (
-                      <Chip
-                        key={mode}
-                        label={label}
-                        selected={applicationForm.mode === mode}
-                        accent="self"
-                        onPress={() => editApplicationForm((current) => ({ ...current, mode: mode as CompanionMode }))}
-                      />
-                    ))}
-                  </View>
-                </View>
-                <View style={styles.fieldGroup}>
-                  <AppText variant="bodyStrong">How can you help or spend the time?</AppText>
-                  <TextInput
-                    accessibilityLabel="How can you help or spend the time"
-                    value={applicationForm.intro}
-                    onChangeText={(intro) => editApplicationForm((current) => ({ ...current, intro }))}
-                    multiline
-                    maxLength={500}
-                    editable={!submitting && !submitted}
-                    placeholder="For example, I can join a shopping trip, explain everyday technology, or offer unhurried conversation."
-                    placeholderTextColor={theme.colors.textMuted}
-                    style={[styles.input, styles.multiline, theme.typography.body, { color: theme.colors.text, backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}
-                  />
-                  <AppText variant="caption" color={theme.colors.textMuted}>{applicationForm.intro.length}/500 characters, minimum 40.</AppText>
-                </View>
-                <View style={styles.fieldGroup}>
-                  <AppText variant="bodyStrong">Tell members about yourself</AppText>
-                  <TextInput
-                    accessibilityLabel="Tell members about yourself"
-                    value={applicationForm.bio}
-                    onChangeText={(value) => editApplicationForm((current) => ({ ...current, bio: value }))}
-                    multiline
-                    maxLength={500}
-                    editable={!submitting && !submitted}
-                    placeholder={COMPANION_BIO_PLACEHOLDER}
-                    placeholderTextColor={theme.colors.textMuted}
-                    style={[styles.input, styles.multiline, theme.typography.body, { color: theme.colors.text, backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}
-                  />
-                  <AppText variant="caption" color={theme.colors.textMuted}>Required, up to 500 characters. Shown on your public profile.</AppText>
-                </View>
-                <View style={styles.fieldGroup}>
-                  <AppText variant="bodyStrong">Strengths</AppText>
-                  <AppText variant="caption" color={theme.colors.textMuted}>Choose at least one.</AppText>
-                  <View style={styles.chips}>
-                    {friendStrengths.map((strength) => (
-                      <Chip
-                        key={strength}
-                        label={strength}
-                        selected={applicationForm.strengths.includes(strength)}
-                        accent="self"
-                        onPress={() => editApplicationForm((current) => ({
-                          ...current,
-                          strengths: current.strengths.includes(strength)
-                            ? current.strengths.filter((item) => item !== strength)
-                            : [...current.strengths, strength],
-                        }))}
-                      />
-                    ))}
-                  </View>
-                </View>
-                <View style={styles.fieldGroup}>
-                  <AppText variant="bodyStrong">Everyday help and activities</AppText>
-                  <AppText variant="caption" color={theme.colors.textMuted}>Choose at least one.</AppText>
-                  <ActivityCategoryBrowser
-                    selected={applicationForm.categories}
-                    onChange={(nextCategories) => editApplicationForm((current) => ({ ...current, categories: nextCategories }))}
-                    maximum={maximumCompanionActivityCategories}
-                    disabled={submitting || submitted}
-                    label="Everyday help and activities"
-                  />
-                  <TextInput
-                    accessibilityLabel="Custom Companion application category"
-                    value={customApplicationCategory}
-                    maxLength={maximumActivityCategoryLength}
-                    editable={!submitting && !submitted && applicationForm.categories.length < maximumCompanionActivityCategories}
-                    returnKeyType="done"
-                    onChangeText={(value) => { setCustomApplicationCategory(value); setCustomApplicationCategoryError('') }}
-                    onSubmitEditing={addApplicationCustomCategory}
-                    placeholder="For example, museum visits"
-                    placeholderTextColor={theme.colors.textMuted}
-                    style={[styles.input, theme.typography.body, { color: theme.colors.text, backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}
-                  />
-                  <ActionButton
-                    label="Add category"
-                    onPress={addApplicationCustomCategory}
-                    intent="self"
-                    secondary
-                    disabled={submitting || submitted || applicationForm.categories.length >= maximumCompanionActivityCategories}
-                  />
-                  {customApplicationCategoryError ? <AppText accessibilityRole="alert" variant="caption" color={theme.colors.danger}>{customApplicationCategoryError}</AppText> : null}
-                </View>
-                <View style={styles.fieldGroup}>
-                  <AppText variant="bodyStrong">{applicationForm.mode === 'online' ? 'Timezone or broad region, optional' : 'City'}</AppText>
-                  <TextInput
-                    accessibilityLabel={applicationForm.mode === 'online' ? 'Timezone or broad region' : 'City'}
-                    value={applicationForm.city}
-                    onChangeText={(city) => editApplicationForm((current) => ({ ...current, city }))}
-                    editable={!submitting && !submitted}
-                    placeholder={applicationForm.mode === 'online' ? 'For example, Philippines, GMT+8' : 'For example, Cebu City'}
-                    placeholderTextColor={theme.colors.textMuted}
-                    style={[styles.input, theme.typography.body, { color: theme.colors.text, backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}
-                  />
-                </View>
-                <View style={styles.fieldGroup}>
-                  <AppText variant="bodyStrong">Boundaries, one per line</AppText>
-                  <TextInput
-                    accessibilityLabel="Boundaries, one per line"
-                    value={applicationForm.boundaries}
-                    onChangeText={(boundaries) => editApplicationForm((current) => ({ ...current, boundaries }))}
-                    multiline
-                    editable={!submitting && !submitted}
-                    placeholder="Public places only"
-                    placeholderTextColor={theme.colors.textMuted}
-                    style={[styles.input, styles.multiline, theme.typography.body, { color: theme.colors.text, backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}
-                  />
-                  <AppText variant="caption" color={theme.colors.textMuted}>Clear boundaries help both people plan a comfortable experience.</AppText>
-                </View>
-                <View style={styles.fieldGroup}>
-                  <AppText variant="bodyStrong">Additional note, optional</AppText>
-                  <TextInput
-                    accessibilityLabel="Additional note, optional"
-                    value={applicationForm.applicationNote}
-                    onChangeText={(applicationNote) => editApplicationForm((current) => ({ ...current, applicationNote }))}
-                    multiline
-                    editable={!submitting && !submitted}
-                    placeholder="Anything else to share about your offer."
-                    placeholderTextColor={theme.colors.textMuted}
-                    style={[styles.input, styles.multiline, theme.typography.body, { color: theme.colors.text, backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}
-                  />
-                </View>
-                <View style={styles.fieldGroup}>
-                  <AppText variant="bodyStrong">Listed hourly rate in PHP</AppText>
-                  <TextInput
-                    accessibilityLabel="Listed hourly rate in PHP"
-                    value={applicationForm.hourlyRatePesos}
-                    onChangeText={(hourlyRatePesos) => editApplicationForm((current) => ({ ...current, hourlyRatePesos }))}
-                    keyboardType="decimal-pad"
-                    editable={!submitting && !submitted}
-                    placeholder="500"
-                    placeholderTextColor={theme.colors.textMuted}
-                    style={[styles.input, theme.typography.body, { color: theme.colors.text, backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}
-                  />
-                  <AppText variant="caption" color={theme.colors.textMuted}>From PHP 30 to PHP 10,000 per hour.</AppText>
-                </View>
-                {applicationError ? <AppText accessibilityRole="alert" variant="caption" color={theme.colors.danger}>{applicationError}</AppText> : null}
-                <AppText variant="caption" color={theme.colors.textMuted}>{onboardingCompanionReviewNotice}</AppText>
-              </>
-            )}
-          </View>
-        ) : null}
+                <AppText variant="caption" color={theme.colors.textMuted}>
+                  Describe the work or skills you can share, choose your session format, activities, and your rate. Your profile stays hidden until your identity check is approved.
+                </AppText>
+                <AppText variant="caption" color={theme.colors.textMuted}>{onboardingCompanionEarningCopy}</AppText>
+                <ActionButton
+                  label="Set up Companion profile"
+                  onPress={() => void finishOnboarding('complete', 'companion')}
+                  intent="self"
+                  secondary
+                  disabled={!acceptanceSatisfied || submitting || submitted}
+                />
+                {!acceptanceSatisfied ? (
+                  <AppText variant="caption" color={theme.colors.textMuted}>Accept both documents below to open Companion setup.</AppText>
+                ) : null}
+              </View>
+            ) : null}
+          </>
+        )}
         <View style={[styles.terms, { borderColor: theme.colors.border, backgroundColor: theme.colors.surface }]} accessible accessibilityLabel={`Policy documents version ${termsVersion}`}>
           <AppText variant="bodyStrong">Two documents, one version</AppText>
           <AppText variant="caption" color={theme.colors.textMuted}>Version {termsVersion}. The full text lives on the dedicated pages linked below.</AppText>
@@ -970,6 +805,27 @@ function ConnectedOnboarding({
             ))}
           </>
         )}
+        {goal === 'member' && !policyOnly ? (
+          <View style={[styles.stepCard, styles.earnerCard, { borderColor: theme.colors.border, backgroundColor: theme.colors.surface }]}>
+            <View style={styles.stepCardHeader}>
+              <AppText variant="label" color={theme.colors.textMuted}>Optional</AppText>
+              <AppText variant="bodyStrong">Want to earn too?</AppText>
+            </View>
+            <AppText variant="caption" color={theme.colors.textMuted}>
+              Set up a Companion profile whenever you are ready and earn from the Strengths you already share.
+            </AppText>
+            <ActionButton
+              label="Set up Companion profile"
+              onPress={() => void finishOnboarding('complete', 'companion')}
+              intent="self"
+              secondary
+              disabled={!acceptanceSatisfied || submitting || submitted}
+            />
+            {!acceptanceSatisfied ? (
+              <AppText variant="caption" color={theme.colors.textMuted}>Accept both documents above to open Companion setup.</AppText>
+            ) : null}
+          </View>
+        ) : null}
       </View> : null}
 
       <View style={styles.actions}>
@@ -998,24 +854,11 @@ function ConnectedOnboarding({
             icon="arrow-forward"
             disabled={submitting || submitted}
             style={styles.primaryAction}
-          /> : !policyOnly && goal === 'companion' && !hasApplication ? <ActionButton
-            label={
-              submitting || submitted
-                ? 'Saving welcome guide'
-                : identity.approved || identity.action === 'none'
-                  ? 'Save Companion profile and finish'
-                  : 'Save and verify identity'
-            }
-            onPress={() => void finishOnboarding('submit-profile')}
-            intent="self"
-            disabled={!usernameReady || !location || !acceptanceSatisfied || categories.length === 0 || locating || submitting || submitted}
-            icon="checkmark-circle-outline"
-            style={styles.primaryAction}
           /> : <ActionButton
-            label={submitting || submitted ? 'Saving welcome guide' : identity.approved || identity.action === 'none' ? 'Finish setup' : 'Accept and complete'}
+            label={submitting || submitted ? 'Saving welcome guide' : identity.approved || identity.action === 'none' ? 'Finish setup' : 'Accept and verify identity'}
             onPress={() => void finishOnboarding('complete')}
             intent="self"
-            disabled={!usernameReady || !location || !acceptanceSatisfied || (goal === 'companion' && !policyOnly && !hasApplication && categories.length === 0) || locating || submitting || submitted}
+            disabled={!usernameReady || !location || !acceptanceSatisfied || (goal === 'companion' && !policyOnly && categories.length === 0) || locating || submitting || submitted}
             icon="checkmark-circle-outline"
             style={styles.primaryAction}
           />}
@@ -1231,12 +1074,11 @@ const styles = StyleSheet.create({
   journeyCopy: { flex: 1, gap: 2 },
   categorySection: { marginTop: 10, gap: 10 },
   categoryInput: { minHeight: 48, borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10 },
-  statusCard: { borderWidth: 1, borderRadius: 16, padding: 14, gap: 10 },
-  applicationForm: { gap: 14 },
-  applicationLoading: { gap: 10, alignItems: 'center', paddingVertical: 12 },
+  stepCard: { borderWidth: 1, borderRadius: 16, padding: 14, gap: 8 },
+  earnerCard: { borderStyle: 'dashed' },
+  stepCardHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   input: { minHeight: 48, borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10 },
   multiline: { minHeight: 110, textAlignVertical: 'top' },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   actions: { marginTop: 24, gap: 3 },
   primaryAction: { flex: 1, minWidth: 0 },
   finalActions: { gap: 10 },

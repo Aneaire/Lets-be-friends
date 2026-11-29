@@ -8,21 +8,25 @@ import { AppHeader } from '@/design-system/molecules/AppHeader'
 import { FormField } from '@/design-system/molecules/FormField'
 import { Screen } from '@/design-system/templates/Screen'
 import { useAppTheme } from '@/theme/ThemeProvider'
-import { PROFILE_BIO_MAX, PROFILE_NAME_MAX } from './profileEditFields'
+import { PROFILE_BIO_MAX, PROFILE_NAME_MAX, PROFILE_THINGS_TO_KNOW_MAX } from './profileEditFields'
 
 export function ProfileEditContent({
   avatarUri,
   avatarName,
   displayName,
   bio,
+  thingsToKnow = '',
   busy,
   canSave,
   nameHint,
   nameError,
   bioHint,
   bioError,
+  thingsToKnowHint,
+  thingsToKnowError,
   onChangeName,
   onChangeBio,
+  onChangeThingsToKnow,
   onOpenPhoto,
   onSave,
   onCancel,
@@ -31,14 +35,18 @@ export function ProfileEditContent({
   avatarName: string
   displayName: string
   bio: string
+  thingsToKnow?: string
   busy: boolean
   canSave: boolean
   nameHint: string
   nameError?: string
   bioHint: string
   bioError?: string
+  thingsToKnowHint?: string
+  thingsToKnowError?: string
   onChangeName: (text: string) => void
   onChangeBio: (text: string) => void
+  onChangeThingsToKnow?: (text: string) => void
   onOpenPhoto: () => void
   onSave: () => void
   onCancel: () => void
@@ -71,6 +79,20 @@ export function ProfileEditContent({
       <FormField label="Bio" hint={bioHint} error={bioError}>
         <TextField accessibilityLabel="Bio" value={bio} onChangeText={onChangeBio} maxLength={PROFILE_BIO_MAX + 1} placeholder="For example: I can help you practice a new language, and I make everyday errands more fun." multiline style={styles.bio} />
       </FormField>
+
+      {onChangeThingsToKnow ? (
+        <FormField label="Things you should know about me" hint={thingsToKnowHint} error={thingsToKnowError}>
+          <TextField
+            accessibilityLabel="Things you should know about me"
+            value={thingsToKnow}
+            onChangeText={onChangeThingsToKnow}
+            maxLength={PROFILE_THINGS_TO_KNOW_MAX + 1}
+            placeholder="For example: I use a wheelchair, I am hard of hearing, or I need plans confirmed a day ahead."
+            multiline
+            style={styles.bio}
+          />
+        </FormField>
+      ) : null}
 
       <ActionButton label={busy ? 'Saving profile' : 'Save profile'} onPress={onSave} intent="self" disabled={!canSave} />
       <ActionButton label="Cancel" onPress={onCancel} intent="self" secondary disabled={busy} />

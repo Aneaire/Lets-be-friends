@@ -20,6 +20,7 @@ export function ReferralCodeCard({
   notice,
   initialCode,
   autoClaimOnFinish = false,
+  submitIntent = 'social',
   onSubmit,
   onSkip,
   onRemove,
@@ -31,6 +32,7 @@ export function ReferralCodeCard({
   notice: string
   initialCode?: string
   autoClaimOnFinish?: boolean
+  submitIntent?: 'self' | 'social'
   onSubmit: (code: string) => void
   onSkip: () => void
   onRemove?: () => void
@@ -139,7 +141,7 @@ export function ReferralCodeCard({
         <ActionButton
           label="Add referral code"
           onPress={submit}
-          intent="social"
+          intent={code.trim() ? submitIntent : 'neutral'}
           compact
           style={styles.action}
           loading={busy}

@@ -160,6 +160,12 @@ function CompanionProfilePage() {
             </div>
             <p className="companion-profile-intro">{companion.intro}</p>
             {companion.bio && <p className="companion-profile-bio">{companion.bio}</p>}
+            {companion.thingsToKnow && (
+              <div className="mt-4">
+                <p className="eyebrow">Things you should know about me</p>
+                <p className="companion-profile-bio mt-1">{companion.thingsToKnow}</p>
+              </div>
+            )}
           </div>
 
           <aside className="companion-profile-decision" aria-label={`Plan with ${companion.displayName}`}>

@@ -97,6 +97,13 @@ function ConnectedMemberProfile({ id }: { id: string }) {
 
       <AppText color={theme.colors.textMuted}>{userProfile.bio || 'This member has not added a bio yet.'}</AppText>
 
+      {userProfile.thingsToKnow ? (
+        <Section>
+          <AppText variant="heading">Things you should know about me</AppText>
+          <AppText color={theme.colors.textMuted}>{userProfile.thingsToKnow}</AppText>
+        </Section>
+      ) : null}
+
       <View style={styles.actions}>
         {ownProfile ? <ActionButton label="Edit profile" onPress={() => router.push('/profile-edit')} intent="self" style={styles.action} /> : signedIn ? <>
           <ActionButton label={busy === 'message' ? 'Opening' : 'Message'} onPress={() => void openConversation()} disabled={busy !== null} intent="social" secondary icon="chatbubble-outline" style={styles.action} />

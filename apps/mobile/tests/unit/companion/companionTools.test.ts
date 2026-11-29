@@ -11,6 +11,7 @@ describe('Companion mobile models and validation', () => {
     boundaries: 'Public places only\nNo dating expectations',
     applicationNote: '  Ready to share.  ',
     bio: 'Something personal about hobbies, family, and work.',
+    thingsToKnow: '  Uses a wheelchair.  ',
   }
 
   it('normalizes a valid application using shared Strengths and activities', () => {
@@ -29,6 +30,7 @@ describe('Companion mobile models and validation', () => {
         boundaries: ['Public places only', 'No dating expectations'],
         applicationNote: 'Ready to share.',
         bio: 'Something personal about hobbies, family, and work.',
+        thingsToKnow: 'Uses a wheelchair.',
       },
     })
   })

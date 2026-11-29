@@ -11,6 +11,7 @@ function viewer(overrides: Record<string, unknown> = {}) {
     verificationStatus: 'approved',
     identityEligible: true,
     bio: 'Coffee enthusiast and weekend hiker.',
+    thingsToKnow: 'I need plans confirmed a day ahead.',
     onboardingCategories: ['Hiking', 'Languages'],
     approximateLatitude: 14.5042,
     approximateLongitude: 121.0212,
@@ -54,6 +55,7 @@ describe('profile screen model', () => {
     expect(model.displayName).toBe('Alex Rivera')
     expect(model.username).toBe('@alexrivera')
     expect(model.bio).toBe('Coffee enthusiast and weekend hiker.')
+    expect(model.thingsToKnow).toBe('I need plans confirmed a day ahead.')
     expect(model.interests).toEqual(['Hiking', 'Languages'])
     expect(model.memberSince).toBe('Member since March 2026')
     expect(model.verificationApproved).toBe(true)
