@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily Convex export for Let's Be Friends
+
+[Timer]
+OnCalendar=daily
+RandomizedDelaySec=30m
+Persistent=true
+Unit=lets-be-friends-convex-backup.service
+
+[Install]
+WantedBy=timers.target

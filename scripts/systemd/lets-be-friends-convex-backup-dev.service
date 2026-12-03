@@ -1,0 +1,13 @@
+[Unit]
+Description=Weekly Convex export of the development deployment
+Documentation=file:///home/aneaire/Projects/lets-be-friends/docs/backup-restore.md
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=%h/Projects/lets-be-friends/scripts/backup-convex.sh
+
+[Service]
+Type=oneshot
+ExecStart=%h/Projects/lets-be-friends/scripts/backup-convex.sh --targets dev
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=2h

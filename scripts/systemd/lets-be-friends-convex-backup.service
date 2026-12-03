@@ -1,0 +1,13 @@
+[Unit]
+Description=Daily Convex export for Let's Be Friends
+Documentation=file:///home/aneaire/Projects/lets-be-friends/docs/backup-restore.md
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=%h/Projects/lets-be-friends/scripts/backup-convex.sh
+
+[Service]
+Type=oneshot
+ExecStart=%h/Projects/lets-be-friends/scripts/backup-convex.sh
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=2h
