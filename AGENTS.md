@@ -4,6 +4,14 @@
 
 Use Muse Spark 1.3 Contributor through OpenCode for coding tasks by default. When a task needs escalation or has high complexity, follow the model and harness routing instructions in the global `AGENTS.md` instead.
 
+## Branching And Release Workflow
+
+- `main` is the production branch. Do not push feature or routine work directly to `main`.
+- `Development` is the default integration branch where changes are merged and verified before release.
+- Start new feature, fix, refactor, and chore branches from `Development`, and target `Development` as the base branch for pull requests and merges.
+- Promote tested changes from `Development` to `main` through a pull request when ready for a production release.
+- Only urgent production hotfixes may branch directly from `main`. After merging a hotfix into `main`, merge it back into `Development` so both branches stay in sync.
+
 ## Product And Design Context
 
 This repo is for Let's Be Friends, a trust-first Companion discovery and booking product. Keep the product language respectful: use Companion, member, Strengths, booking, experience, online session, and in-person session. Do not describe people as rented objects or use Companion as a verb.
