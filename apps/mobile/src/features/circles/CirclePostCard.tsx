@@ -122,7 +122,7 @@ export function CirclePostCard({ post, canWrite, canModerate, pinned, expanded, 
             poll={post.poll}
             disabled={!canWrite}
             imagePressContext="feed"
-            onOpenImage={(item, index, total) => setViewerImage({ url: item.url, index, total })}
+            onOpenImage={(item, index, total, images) => setViewerImage({ url: item.url, index, total, images })}
             onOpenVideo={(url) => openVideo(url)}
             onVote={async (optionId) => { await voteOnPoll({ postId: post._id as PostId, optionId }) }}
           />

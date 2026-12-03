@@ -1074,7 +1074,11 @@ function MessageItem({ message, otherName, viewerId, highlighted = false, onOpen
                   onOpenVideo(attachment.url, attachment.fileName)
                   return
                 }
-                onOpenImage({ url: attachment.url, index, total })
+                const imageUrls = sharedMedia
+                  .filter((item) => item.kind === 'image' && Boolean(item.url))
+                  .map((item) => item.url!)
+                const imageIndex = Math.max(0, imageUrls.indexOf(attachment.url))
+                onOpenImage({ url: attachment.url, index: imageIndex, total: imageUrls.length || total, images: imageUrls })
               }}
             />
           ) : null}

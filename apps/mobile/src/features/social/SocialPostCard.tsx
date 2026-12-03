@@ -294,9 +294,9 @@ export function SocialPostCard({ post, signedIn, following, followBusy = false, 
           featuredComment={post.featuredComment}
           disabled={!signedIn || busy}
           imagePressContext="feed"
-          onOpenImage={(media, index, total) => {
+          onOpenImage={(media, index, total, images) => {
             if (onOpenImage) {
-              onOpenImage({ url: media.url, index, total })
+              onOpenImage({ url: media.url, index, total, images })
               return
             }
             router.push(postCommentsRoute(post._id as PostId))

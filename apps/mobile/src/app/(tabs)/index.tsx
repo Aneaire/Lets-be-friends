@@ -35,7 +35,8 @@ import { canPublishFeedPost, feedComposerValidationError, feedPostPollPayload, m
 import { homeFeedQueryArgs, feedLoadMoreKey, shouldRequestFeedLoadMore, syncFeedPageRequestState, type FeedPageRequestState } from '@/features/social/feedPagination'
 import { HomeFeedLoadingScreen } from '@/features/social/HomeFeedLoadingScreen'
 import { SocialFeedCard } from '@/features/social/SocialFeedCard'
-import { PostImageViewer, type PostViewerImage } from '@/features/social/PostImageViewer'
+import { ModalPostImageViewer } from '@/features/media/ModalPostImageViewer'
+import { type PostViewerImage } from '@/features/social/PostImageViewer'
 import { homeAccountPresentation } from '@/features/social/homePresentation'
 import { preparePostMedia, uploadPostMedia } from '@/features/social/postMediaUpload'
 import { StateView } from '@/design-system/molecules/StateView'
@@ -501,7 +502,7 @@ function ConnectedHome() {
           />
         </Screen>
       </BlurTargetView>
-      <PostImageViewer image={viewerImage} blurTarget={blurTarget} onClose={() => setViewerImage(null)} />
+      <ModalPostImageViewer image={viewerImage} blurTarget={blurTarget} onClose={() => setViewerImage(null)} />
       {signedIn ? (
         <AccountSheet
           visible={accountOpen}

@@ -419,7 +419,7 @@ function CommentsPost({ post, onOpenImage, onOpenVideo }: {
           mentions={post.mentions}
           media={post.media}
           imagePressContext="comments"
-          onOpenImage={(item, index, total) => onOpenImage({ url: item.url, index, total })}
+          onOpenImage={(item, index, total, images) => onOpenImage({ url: item.url, index, total, images })}
           onOpenVideo={onOpenVideo}
         />
       </View>

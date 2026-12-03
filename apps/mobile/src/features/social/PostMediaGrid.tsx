@@ -32,7 +32,12 @@ type DisplayPostMediaGridProps = {
   mode?: 'display'
   media: DisplayPostMediaItem[]
   onOpenVideo: (url: string) => void
-  onOpenImage?: (item: DisplayPostMediaItem & { url: string }, index: number, total: number) => void
+  onOpenImage?: (
+    item: DisplayPostMediaItem & { url: string },
+    index: number,
+    total: number,
+    images?: readonly string[],
+  ) => void
   imagePressContext?: PostImagePressContext
   style?: StyleProp<ViewStyle>
 }
@@ -56,6 +61,8 @@ function DisplayMediaGrid({ media, onOpenVideo, onOpenImage, imagePressContext =
   const theme = useAppTheme()
   const [aspects, setAspects] = useState<Record<string, number>>({})
   const availableMedia = media.filter((item): item is DisplayPostMediaItem & { url: string } => Boolean(item.url))
+  const imageItems = availableMedia.filter((item) => item.kind === 'image')
+  const imageUrls = imageItems.map((item) => item.url)
 
   if (availableMedia.length === 0) return null
 
@@ -88,7 +95,10 @@ function DisplayMediaGrid({ media, onOpenVideo, onOpenImage, imagePressContext =
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={postImagePressLabel(imagePressContext, index, availableMedia.length)}
-                onPress={() => onOpenImage(item, index, availableMedia.length)}
+                onPress={() => {
+                  const imageIndex = Math.max(0, imageItems.indexOf(item))
+                  onOpenImage(item, imageIndex, imageUrls.length, imageUrls)
+                }}
                 style={({ pressed }) => [styles.imagePressable, pressed && styles.pressed]}
               >
                 <Image

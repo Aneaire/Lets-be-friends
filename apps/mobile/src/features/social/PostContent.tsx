@@ -27,7 +27,12 @@ export function PostContent({
   featuredComment?: FeaturedComment | null
   disabled?: boolean
   imagePressContext?: PostImagePressContext
-  onOpenImage?: (item: DisplayPostMediaItem & { url: string }, index: number, total: number) => void
+  onOpenImage?: (
+    item: DisplayPostMediaItem & { url: string },
+    index: number,
+    total: number,
+    images?: readonly string[],
+  ) => void
   onOpenVideo: (url: string) => void
   onVote?: (optionId: string) => Promise<void>
   onOpenFeaturedThread?: () => void

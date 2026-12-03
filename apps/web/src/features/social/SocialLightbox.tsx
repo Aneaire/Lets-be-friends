@@ -29,6 +29,7 @@ export function SocialLightbox({
   const titleId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
   const openerRef = useRef<HTMLElement | null>(null)
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null)
   const [activeIndex, setActiveIndex] = useState(initialIndex)
 
   useEffect(() => {
@@ -99,7 +100,28 @@ export function SocialLightbox({
         <button type="button" className="social-lightbox-close" aria-label="Close viewer" onClick={onClose}>
           <X size={20} aria-hidden="true" />
         </button>
-        <div className="social-lightbox-stage" aria-label={mediaLabel ?? title}>
+        <div
+          className="social-lightbox-stage"
+          aria-label={mediaLabel ?? title}
+          onTouchStart={(event) => {
+            if (!showNav || event.touches.length !== 1) {
+              touchStartRef.current = null
+              return
+            }
+            const touch = event.touches[0]
+            touchStartRef.current = { x: touch.clientX, y: touch.clientY }
+          }}
+          onTouchEnd={(event) => {
+            const start = touchStartRef.current
+            touchStartRef.current = null
+            if (!showNav || !start || event.changedTouches.length !== 1) return
+            const touch = event.changedTouches[0]
+            const dx = touch.clientX - start.x
+            const dy = touch.clientY - start.y
+            if (Math.abs(dx) < 48 || Math.abs(dx) <= Math.abs(dy) * 1.2) return
+            goTo(dx < 0 ? activeIndex + 1 : activeIndex - 1)
+          }}
+        >
           {active?.url ? (
             active.kind === 'image' ? (
               <img key={active.url} src={active.url} alt={active.alt} className="social-lightbox-media" />

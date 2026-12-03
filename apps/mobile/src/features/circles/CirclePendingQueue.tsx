@@ -80,7 +80,7 @@ export function CirclePendingQueue({ circleId }: { circleId: CircleId }) {
           }}
           onCancelConfirm={() => setConfirm(null)}
           onDecide={(postId, decision) => void decide(postId, decision)}
-          onOpenImage={(item, index, total) => setViewerImage({ url: item.url, index, total })}
+          onOpenImage={(item, index, total, images) => setViewerImage({ url: item.url, index, total, images })}
           onOpenVideo={(url) => openVideo(url)}
         />
       </BlurTargetView>
@@ -108,7 +108,7 @@ export function CirclePendingQueueView({
   onAskConfirm: (postId: string, decision: PendingDecision) => void
   onCancelConfirm: () => void
   onDecide: (postId: string, decision: PendingDecision) => void
-  onOpenImage: (item: { storageId: string; kind: string; url: string }, index: number, total: number) => void
+  onOpenImage: (item: { storageId: string; kind: string; url: string }, index: number, total: number, images?: readonly string[]) => void
   onOpenVideo: (url: string) => void
 }) {
   const theme = useAppTheme()
