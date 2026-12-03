@@ -595,7 +595,7 @@ function ConnectedOnboarding({
           </AppText>
         </View>
         <GoalChoice
-          label="Rent a Friend"
+          label="Rent a Friend / Service"
           detail="Find everyday help, friendly company, or someone for a shared plan."
           selected={goal === 'member'}
           onPress={() => setGoal('member')}
