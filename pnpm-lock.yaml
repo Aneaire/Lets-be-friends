@@ -105,8 +105,8 @@ importers:
         specifier: ^1.132.0
         version: 1.167.35(@tanstack/react-router@1.170.46(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(vite@8.3.2(@types/node@22.19.18)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.49.2)(yaml@2.9.0))
       convex:
-        specifier: ^1.46.0
-        version: 1.46.0(@clerk/react@6.17.5(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(bufferutil@4.1.0)(react@19.2.6)(utf-8-validate@6.0.6)
+        specifier: ^1.51.0
+        version: 1.51.0(@clerk/react@6.17.5(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(bufferutil@4.1.0)(react@19.2.6)(utf-8-validate@6.0.6)
       lucide-react:
         specifier: ^0.545.0
         version: 0.545.0(react@19.2.6)
@@ -178,8 +178,8 @@ importers:
         specifier: 12.0.1
         version: 12.0.1(react-native@0.86.3(@babel/core@7.29.7)(@react-native/jest-preset@0.86.3(@babel/core@7.29.7)(react@19.2.3))(@react-native/metro-config@0.86.3(@babel/core@7.29.7))(@types/react@19.2.14)(bufferutil@4.1.0)(react@19.2.3)(utf-8-validate@6.0.6))(react@19.2.3)
       convex:
-        specifier: ^1.46.0
-        version: 1.46.0(@clerk/react@6.18.1(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(bufferutil@4.1.0)(react@19.2.3)(utf-8-validate@6.0.6)
+        specifier: ^1.51.0
+        version: 1.51.0(@clerk/react@6.18.1(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(bufferutil@4.1.0)(react@19.2.3)(utf-8-validate@6.0.6)
       expo:
         specifier: ~57.0.26
         version: 57.0.26(@babel/core@7.29.7)(@expo/dom-webview@57.0.1)(@expo/metro-runtime@57.0.16)(bufferutil@4.1.0)(expo-router@57.0.24)(react-dom@19.2.3(react@19.2.3))(react-native-web@0.21.2(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(react-native-worklets@0.10.1(@babel/core@7.29.7)(@react-native/metro-config@0.86.3(@babel/core@7.29.7))(react-native@0.86.3(@babel/core@7.29.7)(@react-native/jest-preset@0.86.3(@babel/core@7.29.7)(react@19.2.3))(@react-native/metro-config@0.86.3(@babel/core@7.29.7))(@types/react@19.2.14)(bufferutil@4.1.0)(react@19.2.3)(utf-8-validate@6.0.6))(react@19.2.3))(react-native@0.86.3(@babel/core@7.29.7)(@react-native/jest-preset@0.86.3(@babel/core@7.29.7)(react@19.2.3))(@react-native/metro-config@0.86.3(@babel/core@7.29.7))(@types/react@19.2.14)(bufferutil@4.1.0)(react@19.2.3)(utf-8-validate@6.0.6))(react@19.2.3)(typescript@6.0.3)(utf-8-validate@6.0.6)
@@ -300,7 +300,7 @@ importers:
         version: 1.6.4(@tanstack/react-router@1.170.46(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(@tanstack/react-start@1.169.4(esbuild@0.27.0)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(rolldown@1.2.12)(vite@8.3.2(@types/node@22.19.18)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.49.2)(yaml@2.9.0)))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@convex-dev/geospatial':
         specifier: 0.2.1
-        version: 0.2.1(convex@1.46.0(@clerk/react@6.17.5(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(bufferutil@4.1.0)(react@19.2.6)(utf-8-validate@6.0.6))
+        version: 0.2.1(convex@1.51.0(@clerk/react@6.17.5(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(bufferutil@4.1.0)(react@19.2.6)(utf-8-validate@6.0.6))
       '@lets-be-friends/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -323,8 +323,8 @@ importers:
         specifier: ^1.132.0
         version: 1.167.35(@tanstack/react-router@1.170.46(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(vite@8.3.2(@types/node@22.19.18)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.49.2)(yaml@2.9.0))
       convex:
-        specifier: ^1.46.0
-        version: 1.46.0(@clerk/react@6.17.5(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(bufferutil@4.1.0)(react@19.2.6)(utf-8-validate@6.0.6)
+        specifier: ^1.51.0
+        version: 1.51.0(@clerk/react@6.17.5(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(bufferutil@4.1.0)(react@19.2.6)(utf-8-validate@6.0.6)
       lucide-react:
         specifier: ^0.545.0
         version: 0.545.0(react@19.2.6)
@@ -376,7 +376,7 @@ importers:
         version: 9.2.1
       convex-test:
         specifier: ^0.0.54
-        version: 0.0.54(convex@1.46.0(@clerk/react@6.17.5(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(bufferutil@4.1.0)(react@19.2.6)(utf-8-validate@6.0.6))
+        version: 0.0.54(convex@1.51.0(@clerk/react@6.17.5(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(bufferutil@4.1.0)(react@19.2.6)(utf-8-validate@6.0.6))
       jsdom:
         specifier: ^28.1.0
         version: 28.1.0(@noble/hashes@1.8.0)
@@ -3784,9 +3784,9 @@ packages:
     peerDependencies:
       convex: ^1.32.0
 
-  convex@1.46.0:
-    resolution: {integrity: sha512-dhBwDQTZDOhi5SUGAX17EWNehCdNq6/UFrSL0eLZuGfMkdsQbCVWVRZCzbZ5CF+/pgvoGxtApbEoTSipqL4JTw==}
-    engines: {node: '>=20.0.0', npm: '>=7.0.0'}
+  convex@1.51.0:
+    resolution: {integrity: sha512-Y5gS+JmT2JBq76S3CrQDrdL/Ijs4ZRKsvz3cu5EmHf/QxW18QrHunb5j9WC6lAbWbWc/gvmqpa5lvXzLXFQVJA==}
+    engines: {node: '>=22.0.0', npm: '>=7.0.0'}
     hasBin: true
     peerDependencies:
       '@auth0/auth0-react': ^2.0.1
@@ -7851,10 +7851,10 @@ snapshots:
       - utf-8-validate
       - zod
 
-  '@convex-dev/geospatial@0.2.1(convex@1.46.0(@clerk/react@6.17.5(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(bufferutil@4.1.0)(react@19.2.6)(utf-8-validate@6.0.6))':
+  '@convex-dev/geospatial@0.2.1(convex@1.51.0(@clerk/react@6.17.5(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(bufferutil@4.1.0)(react@19.2.6)(utf-8-validate@6.0.6))':
     dependencies:
       async-channel: 0.2.0
-      convex: 1.46.0(@clerk/react@6.17.5(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(bufferutil@4.1.0)(react@19.2.6)(utf-8-validate@6.0.6)
+      convex: 1.51.0(@clerk/react@6.17.5(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(bufferutil@4.1.0)(react@19.2.6)(utf-8-validate@6.0.6)
       heap-js: 2.7.1
 
   '@csstools/color-helpers@6.0.2': {}
@@ -10918,11 +10918,11 @@ snapshots:
 
   convert-source-map@2.0.0: {}
 
-  convex-test@0.0.54(convex@1.46.0(@clerk/react@6.17.5(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(bufferutil@4.1.0)(react@19.2.6)(utf-8-validate@6.0.6)):
+  convex-test@0.0.54(convex@1.51.0(@clerk/react@6.17.5(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(bufferutil@4.1.0)(react@19.2.6)(utf-8-validate@6.0.6)):
     dependencies:
-      convex: 1.46.0(@clerk/react@6.17.5(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(bufferutil@4.1.0)(react@19.2.6)(utf-8-validate@6.0.6)
+      convex: 1.51.0(@clerk/react@6.17.5(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(bufferutil@4.1.0)(react@19.2.6)(utf-8-validate@6.0.6)
 
-  convex@1.46.0(@clerk/react@6.17.5(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(bufferutil@4.1.0)(react@19.2.6)(utf-8-validate@6.0.6):
+  convex@1.51.0(@clerk/react@6.17.5(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(bufferutil@4.1.0)(react@19.2.6)(utf-8-validate@6.0.6):
     dependencies:
       esbuild: 0.27.0
       prettier: 3.9.9
@@ -10934,7 +10934,7 @@ snapshots:
       - bufferutil
       - utf-8-validate
 
-  convex@1.46.0(@clerk/react@6.18.1(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(bufferutil@4.1.0)(react@19.2.3)(utf-8-validate@6.0.6):
+  convex@1.51.0(@clerk/react@6.18.1(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(bufferutil@4.1.0)(react@19.2.3)(utf-8-validate@6.0.6):
     dependencies:
       esbuild: 0.27.0
       prettier: 3.9.9
