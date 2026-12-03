@@ -11,6 +11,8 @@ export type CompanionMode = 'online' | 'in_person' | 'both'
 
 export const COMPANION_BIO_MAX_LENGTH = 500
 export const COMPANION_BIO_PLACEHOLDER = 'For example: I can help you practice a new language, and I make everyday errands more fun.'
+export const COMPANION_THINGS_TO_KNOW_PLACEHOLDER = 'For example: I use a wheelchair, I am hard of hearing, or I need plans confirmed a day ahead.'
+export const COMPANION_THINGS_TO_KNOW_MAX_LENGTH = 500
 
 export type CompanionApplicationForm = {
   intro: string
@@ -22,6 +24,7 @@ export type CompanionApplicationForm = {
   boundaries: string
   applicationNote: string
   bio: string
+  thingsToKnow: string
 }
 
 export type SavedCompanionApplication = {
@@ -34,6 +37,7 @@ export type SavedCompanionApplication = {
   boundaries: string[]
   applicationNote?: string
   bio?: string
+  thingsToKnow?: string
 }
 
 export const companionApplicationStatusCopy: Record<CompanionApplicationStatus, { label: string; detail: string }> = {
@@ -57,6 +61,7 @@ export function initialCompanionApplicationForm(application?: SavedCompanionAppl
       : 'Public places only\nNo dating or romantic expectations',
     applicationNote: application?.applicationNote ?? '',
     bio: application?.bio ?? '',
+    thingsToKnow: application?.thingsToKnow ?? '',
   }
 }
 
@@ -70,6 +75,7 @@ export type ValidCompanionApplication = {
   boundaries: string[]
   applicationNote?: string
   bio?: string
+  thingsToKnow?: string
 }
 
 export function validateCompanionApplication(form: CompanionApplicationForm): { ok: true; value: ValidCompanionApplication } | { ok: false; message: string } {
@@ -79,10 +85,12 @@ export function validateCompanionApplication(form: CompanionApplicationForm): { 
   const hourlyRateCentavos = Math.round(hourlyRatePesos * 100)
   const boundaries = form.boundaries.split('\n').map((item) => item.trim()).filter(Boolean)
   const bio = form.bio.trim()
+  const thingsToKnow = form.thingsToKnow.trim()
 
   if (intro.length < 40 || intro.length > 500) return { ok: false, message: 'Describe the experience in 40 to 500 characters.' }
   if (bio.length === 0) return { ok: false, message: 'Add a short bio about the skills, talents, or everyday help you can share.' }
   if (bio.length > COMPANION_BIO_MAX_LENGTH) return { ok: false, message: `Tell me about yourself must be ${COMPANION_BIO_MAX_LENGTH} characters or fewer.` }
+  if (thingsToKnow.length > COMPANION_THINGS_TO_KNOW_MAX_LENGTH) return { ok: false, message: `Things you should know about me must be ${COMPANION_THINGS_TO_KNOW_MAX_LENGTH} characters or fewer.` }
   if (form.mode !== 'online' && !city) return { ok: false, message: 'Add a city for an in-person session.' }
   if (
     !Number.isFinite(hourlyRatePesos)
@@ -109,6 +117,7 @@ export function validateCompanionApplication(form: CompanionApplicationForm): { 
       boundaries,
       applicationNote: form.applicationNote.trim() || undefined,
       bio,
+      ...(thingsToKnow ? { thingsToKnow } : {}),
     },
   }
 }

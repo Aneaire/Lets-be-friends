@@ -39,6 +39,7 @@ function ReadyProfileEdit({ viewer }: { viewer: Extract<ReturnType<typeof useMob
   const generateUploadUrl = useMutation(mobileApi.users.generateProfileImageUploadUrl)
   const [displayName, setDisplayName] = useState(viewer.displayName)
   const [bio, setBio] = useState(viewer.bio ?? '')
+  const [thingsToKnow, setThingsToKnow] = useState(viewer.thingsToKnow ?? '')
   const [imageAsset, setImageAsset] = useState<ImagePicker.ImagePickerAsset | null>(null)
   const [avatarCrop, setAvatarCrop] = useState<AvatarCrop>(defaultAvatarCrop)
   const [photoComposerOpen, setPhotoComposerOpen] = useState(false)
@@ -48,8 +49,8 @@ function ReadyProfileEdit({ viewer }: { viewer: Extract<ReturnType<typeof useMob
   const [message, setMessage] = useState('')
   useAppToastMessage(message)
   const busyRef = useRef(false)
-  const { nameLength, bioLength, nameHint, nameError, bioHint, bioError } = profileEditFieldCopy(displayName, bio)
-  const canSave = canSaveProfileEdit(nameLength, bioLength, busy)
+  const { nameLength, bioLength, thingsToKnowLength, nameHint, nameError, bioHint, bioError, thingsToKnowHint, thingsToKnowError } = profileEditFieldCopy(displayName, bio, thingsToKnow)
+  const canSave = canSaveProfileEdit(nameLength, bioLength, busy, thingsToKnowLength)
 
   async function chooseImage() {
     if (busyRef.current) return
@@ -147,6 +148,7 @@ function ReadyProfileEdit({ viewer }: { viewer: Extract<ReturnType<typeof useMob
       await updateProfile({
         displayName: displayName.trim(),
         bio: bio.trim(),
+        thingsToKnow: thingsToKnow.trim(),
       })
       goBackOrProfile()
     } catch {
@@ -167,14 +169,18 @@ function ReadyProfileEdit({ viewer }: { viewer: Extract<ReturnType<typeof useMob
           avatarName={displayName || viewer.displayName}
           displayName={displayName}
           bio={bio}
+          thingsToKnow={thingsToKnow}
           busy={busy}
           canSave={canSave}
           nameHint={nameHint}
           nameError={nameError}
           bioHint={bioHint}
           bioError={bioError}
+          thingsToKnowHint={thingsToKnowHint}
+          thingsToKnowError={thingsToKnowError}
           onChangeName={(value) => { setDisplayName(value); setMessage('') }}
           onChangeBio={(value) => { setBio(value); setMessage('') }}
+          onChangeThingsToKnow={(value) => { setThingsToKnow(value); setMessage('') }}
           onOpenPhoto={openPhotoComposer}
           onSave={() => void save()}
           onCancel={goBackOrProfile}

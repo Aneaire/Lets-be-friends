@@ -41,8 +41,8 @@ describe('Mobile onboarding Companion application step', () => {
       'Have the experience and leave a review',
     ])
     expect(onboardingCompanionJourney.map(([title]) => title)).toEqual([
+      'Verify your identity',
       'Set up your Companion profile',
-      'Complete identity and safety review',
       'Receive approval for public discovery',
       'Help, earn, and connect',
     ])

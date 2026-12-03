@@ -31,6 +31,7 @@ describe('form draft persistence', () => {
       hourlyRatePesos: '650',
       intro: 'I enjoy helping members with errands and local activities.',
       bio: 'Weekend cyclist.',
+      thingsToKnow: 'I need plans confirmed a day ahead.',
       selectedCategories: ['Good company', 'Grocery shopping'],
     }
 

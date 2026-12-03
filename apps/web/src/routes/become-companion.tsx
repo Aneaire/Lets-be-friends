@@ -126,11 +126,12 @@ function CompanionAuthPanel({ onSubmitted }: { onSubmitted: () => void }) {
         city: application.city,
         hourlyRatePesos: String((application.hourlyRateCentavos ?? 50_000) / 100),
         bio: application.bio ?? viewer?.bio ?? '',
+        thingsToKnow: viewer?.thingsToKnow ?? '',
         intro: application.intro,
       }))
       setSelectedCategories(application.categories)
     } else {
-      setValues(defaultCompanionProfileValues({ bio: viewer?.bio ?? '' }))
+      setValues(defaultCompanionProfileValues({ bio: viewer?.bio ?? '', thingsToKnow: viewer?.thingsToKnow ?? '' }))
       if (viewer?.onboardingCategories?.length) setSelectedCategories(viewer.onboardingCategories)
     }
 
@@ -141,6 +142,7 @@ function CompanionAuthPanel({ onSubmitted }: { onSubmitted: () => void }) {
         city: draft.city,
         hourlyRatePesos: draft.hourlyRatePesos,
         bio: draft.bio,
+        thingsToKnow: draft.thingsToKnow,
         intro: draft.intro,
       }))
       setSelectedCategories(draft.selectedCategories)
@@ -155,6 +157,7 @@ function CompanionAuthPanel({ onSubmitted }: { onSubmitted: () => void }) {
       city: values.city,
       hourlyRatePesos: values.hourlyRatePesos,
       bio: values.bio,
+      thingsToKnow: values.thingsToKnow,
       intro: values.intro,
       selectedCategories,
     })

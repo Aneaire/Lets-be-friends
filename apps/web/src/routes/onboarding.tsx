@@ -18,14 +18,6 @@ import { ApproximateLocationMap } from '../design-system/organisms/ApproximateLo
 import { roundCoordinates, type Coordinates } from '../lib/geo'
 import { currentTermsVersion, deviceLocationErrorMessage, isRoundedCoordinate, onboardingDestination, type OnboardingGoal } from '../lib/onboarding'
 import { useIdentityVerification } from '../features/identity/IdentityVerificationFlow'
-import { CompanionProfileFields } from '../features/companion-application/CompanionProfileFields'
-import {
-  buildCompanionProfilePayload,
-  companionProfileDefaults,
-  validateCompanionProfile,
-  type CompanionProfileMode,
-  type CompanionProfileValues,
-} from '../features/companion-application/companionProfileForm'
 import { AcceptanceCheckboxes, AlreadyAcceptedNotice, unifiedPolicyVersion } from '../features/policy/PolicySummaries'
 import { ReferralCodeCard } from '../features/referral/ReferralCodeCard'
 import { webReferralDeviceId } from '../features/referral/referralDevice'
@@ -47,8 +39,8 @@ const memberJourney = [
 ] as const
 
 const companionJourney = [
+  ['Verify your identity', 'Securely submit a government ID and a current camera selfie. Identity is the only review step.'],
   ['Set up your Companion profile', 'Describe the work or skills you can offer, your session format, activities, and rate.'],
-  ['Complete identity and safety review', 'Identity is the only review step. Your profile stays hidden until it is approved.'],
   ['Receive approval for public discovery', 'Approval makes your Companion profile visible to members.'],
   ['Help, earn, and connect', 'Accept or decline booking requests, coordinate safely, and earn from completed experiences. You can still book other Companions.'],
 ] as const
@@ -60,7 +52,6 @@ export function OnboardingPage() {
   const updateProfile = useMutation(api.users.updateProfile)
   const claimUsername = useMutation(api.users.claimUsername)
   const saveOnboardingLocationAndConsent = useMutation(api.users.saveOnboardingLocationAndConsent)
-  const submitCompanionProfile = useMutation(api.companions.submitApplication)
   const completeOnboarding = useMutation(api.users.completeOnboarding)
   const referral = useQuery(api.referrals.myReferral, viewer ? {} : 'skip')
   const attributeReferral = useMutation(api.referrals.attributeReferral)
@@ -85,11 +76,9 @@ export function OnboardingPage() {
   const [lastName, setLastName] = useState('')
   const [selectedCategories, setSelectedCategories] = useState<string[]>([])
   const [bio, setBio] = useState('')
-  const [companionMode, setCompanionMode] = useState<CompanionProfileMode>('both')
-  const [companionRate, setCompanionRate] = useState<string>(companionProfileDefaults.defaultRatePesos)
-  const [companionCity, setCompanionCity] = useState('')
-  const [companionIntro, setCompanionIntro] = useState('')
+  const [thingsToKnow, setThingsToKnow] = useState('')
   const [approxLocation, setApproxLocation] = useState<Coordinates | null>(null)
+  const [mapCameraCenter, setMapCameraCenter] = useState<Coordinates | null>(null)
   const [termsAccepted, setTermsAccepted] = useState(false)
   const [privacyAccepted, setPrivacyAccepted] = useState(false)
   const [locationStatus, setLocationStatus] = useState('')
@@ -124,15 +113,12 @@ export function OnboardingPage() {
       setLastName(viewer.lastName || fallbackName.lastName)
       setSelectedCategories(viewer.onboardingCategories ?? [])
       setBio(viewer.bio || '')
+      setThingsToKnow(viewer.thingsToKnow || '')
       setApproxLocation(
         typeof viewer.approximateLatitude === 'number' && typeof viewer.approximateLongitude === 'number'
           ? { latitude: viewer.approximateLatitude, longitude: viewer.approximateLongitude }
           : null,
       )
-      setCompanionMode('both')
-      setCompanionRate(companionProfileDefaults.defaultRatePesos)
-      setCompanionCity('')
-      setCompanionIntro('')
       setTermsAccepted(false)
       setPrivacyAccepted(false)
       setLocationStatus('')
@@ -159,6 +145,7 @@ export function OnboardingPage() {
     setLastName((current) => current || viewer.lastName || fallbackName.lastName)
     setSelectedCategories((current) => current.length > 0 ? current : viewer.onboardingCategories ?? [])
     setBio((current) => current || viewer.bio || '')
+    setThingsToKnow((current) => current || viewer.thingsToKnow || '')
     if (typeof viewer.approximateLatitude === 'number' && typeof viewer.approximateLongitude === 'number') {
       setApproxLocation((current) => current ?? { latitude: viewer.approximateLatitude!, longitude: viewer.approximateLongitude! })
     }
@@ -309,7 +296,7 @@ export function OnboardingPage() {
       setError('Enter your first and last name.')
       return
     }
-    if (selectedGoal !== 'companion' && !bio.trim()) {
+    if (!bio.trim()) {
       setError('Add a short bio about the skills, talents, or everyday help you can share.')
       return
     }
@@ -321,6 +308,7 @@ export function OnboardingPage() {
         firstName: cleanFirstName,
         lastName: cleanLastName,
         bio: bio.trim(),
+        thingsToKnow: thingsToKnow.trim() || undefined,
         onboardingCategories: selectedGoal === 'companion' ? selectedCategories : undefined,
       })
       setStep(4)
@@ -373,28 +361,8 @@ export function OnboardingPage() {
           ? 'Start a new identity check'
           : 'Verify identity'
 
-  const companionValues: CompanionProfileValues = {
-    mode: companionMode,
-    hourlyRatePesos: companionRate,
-    city: companionCity,
-    bio,
-    intro: companionIntro,
-  }
-  const updateCompanionValues = (patch: Partial<CompanionProfileValues>) => {
-    if (patch.mode !== undefined) setCompanionMode(patch.mode)
-    if (patch.hourlyRatePesos !== undefined) setCompanionRate(patch.hourlyRatePesos)
-    if (patch.city !== undefined) setCompanionCity(patch.city)
-    if (patch.bio !== undefined) setBio(patch.bio)
-    if (patch.intro !== undefined) setCompanionIntro(patch.intro)
-  }
-
   const finishCompanionWithIdentityReview = async () => {
     if (submitting || companionIdentityFlow.busy) return
-    const validation = validateCompanionProfile(companionValues, selectedCategories)
-    if (!validation.ok) {
-      setError(validation.message)
-      return
-    }
     if (!acceptanceSatisfied) {
       setError(acceptanceError)
       return
@@ -403,7 +371,8 @@ export function OnboardingPage() {
     setError('')
     try {
       await persistUnifiedAcceptance()
-      await submitCompanionProfile(buildCompanionProfilePayload(companionValues, selectedCategories))
+      // The Companion profile is set up on its own screen after the welcome
+      // guide, so completion never blocks on profile fields here.
       await completeOnboarding({ goal: 'companion' })
       if (verification.state === 'approved' || verification.action === 'none') {
         await navigate({ to: onboardingDestination('companion') })
@@ -411,6 +380,28 @@ export function OnboardingPage() {
       }
       const result = await companionIdentityFlow.begin()
       if (result?.mode !== 'launch') await navigate({ to: onboardingDestination('companion') })
+    } catch (submitError) {
+      setError(submitError instanceof Error ? describeConvexError(submitError) : 'Your welcome guide could not be completed. Please try again.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  // Both next-step cards use this exit: accept, complete the guide for the
+  // chosen path, then open Companion setup. Onboarding must complete first
+  // because the app gate returns unfinished accounts to the welcome guide.
+  const finishToCompanionSetup = async () => {
+    if (submitting) return
+    if (!acceptanceSatisfied) {
+      setError(acceptanceError)
+      return
+    }
+    setSubmitting(true)
+    setError('')
+    try {
+      await persistUnifiedAcceptance()
+      await completeOnboarding({ goal: selectedGoal === 'companion' ? 'companion' : 'member' })
+      await navigate({ to: '/become-companion' })
     } catch (submitError) {
       setError(submitError instanceof Error ? describeConvexError(submitError) : 'Your welcome guide could not be completed. Please try again.')
     } finally {
@@ -443,8 +434,13 @@ export function OnboardingPage() {
   const isReacceptance = Boolean(viewer.onboardingCompletedAt)
 
   const companionIdentityActionLabel = verification.state === 'approved' || verification.action === 'none'
-    ? 'Save Companion profile and finish'
-    : 'Save and verify identity'
+    ? 'Accept and continue'
+    : 'Accept and verify identity'
+  const companionIdentityCardCopy = verification.state === 'approved'
+    ? 'Your identity check is approved. Finish the guide below, then set up your Companion profile.'
+    : verification.action === 'none'
+      ? `${verification.guidance} You can set up your Companion profile while the check is reviewed.`
+      : 'Submit a private government ID and a current selfie. The safety team reviews every submission, and your profile stays hidden until it is approved.'
 
   return (
     <main className="onboarding-page">
@@ -543,7 +539,7 @@ export function OnboardingPage() {
             <div className="onboarding-location-card mt-6">
               <div>
                 <p className="label">Your approximate location</p>
-                <p className="text-meta mt-1">Add your device location to preview your rounded discovery area. Nothing is saved until Step 5.</p>
+                <p className="text-meta mt-1">Use your device location or drop a pin to preview your rounded discovery area. Nothing is saved until Step 5.</p>
               </div>
               <div className="flex gap-2 flex-wrap">
                 <Button
@@ -557,7 +553,9 @@ export function OnboardingPage() {
                     setLocationStatus('Asking for your device location...')
                     navigator.geolocation.getCurrentPosition(
                       (position) => {
-                        setApproxLocation(roundCoordinates({ latitude: position.coords.latitude, longitude: position.coords.longitude }))
+                        const next = roundCoordinates({ latitude: position.coords.latitude, longitude: position.coords.longitude })
+                        setApproxLocation(next)
+                        setMapCameraCenter(next)
                         setLocationStatus('Device location applied to this preview. Only the two-decimal rounded result will be saved in Step 5.')
                       },
                       (locationError) => setLocationStatus(deviceLocationErrorMessage(locationError.code)),
@@ -571,8 +569,14 @@ export function OnboardingPage() {
               <div>
                 <ApproximateLocationMap
                   location={approxLocation}
+                  cameraCenter={mapCameraCenter}
+                  pinnable
+                  onChange={(next) => {
+                    setApproxLocation(roundCoordinates(next))
+                    setLocationStatus('Pin placed. Drag it or use the N, W, S, E buttons to adjust. Only the two-decimal rounded result will be saved in Step 5.')
+                  }}
                   title={approxLocation ? 'Your approximate discovery area' : 'Your location preview'}
-                  description="Use your device location above. Only coordinates rounded to two decimals will be saved in Step 5."
+                  description="Drop a pin on the map or use your device location above. Only coordinates rounded to two decimals will be saved in Step 5."
                 />
               </div>
               {locationStatus && <p className="text-meta mt-2" role="status" aria-live="polite">{locationStatus}</p>}
@@ -598,7 +602,7 @@ export function OnboardingPage() {
                     onChange={() => setGoal('member')}
                   />
                   <span className="onboarding-choice-marker" aria-hidden="true">01</span>
-                  <span><strong>Find a Companion</strong><small>Find everyday help, friendly company, or someone for an online or nearby plan.</small></span>
+                  <span><strong>Rent a Friend</strong><small>Find everyday help, friendly company, or someone for an online or nearby plan.</small></span>
                 </label>
                 <label data-selected={selectedGoal === 'companion'}>
                   <input
@@ -610,7 +614,7 @@ export function OnboardingPage() {
                     onChange={() => setGoal('companion')}
                   />
                   <span className="onboarding-choice-marker" aria-hidden="true">02</span>
-                  <span><strong>Become a Companion</strong><small>Share your Strengths, choose what you offer, and earn on your terms.</small></span>
+                  <span><strong>Create an account and earn</strong><small>Share your Strengths, choose what you offer, and earn on your terms.</small></span>
                 </label>
               </div>
             </fieldset>
@@ -625,7 +629,7 @@ export function OnboardingPage() {
                   error={referralError}
                   notice=""
                   savedForUserId={viewer.clerkUserId}
-                  submitIntent="neutral"
+                  submitIntent="self"
                   onSubmit={(code) => void submitReferralCode(code)}
                   onSkip={() => skipReferralCard()}
                   onRemoveSaved={() => {
@@ -642,9 +646,9 @@ export function OnboardingPage() {
         {step === 3 && (
           <div>
             <p className="eyebrow">Step 3</p>
-            <h2 className="text-h1 mt-2">{selectedGoal === 'companion' ? 'Confirm your name.' : 'Confirm your public profile.'}</h2>
+            <h2 className="text-h1 mt-2">Confirm your public profile.</h2>
             <p className="text-body muted mt-2">{selectedGoal === 'companion'
-              ? 'Add the name members will see. You will add your introduction and activities in the Companion profile step.'
+              ? 'Add the name and short introduction members will see. You will choose your activities in the Companion profile step.'
               : 'Add the name and short introduction you want members to see. A profile photo can be added later from Profile.'}</p>
             <div className="onboarding-fields mt-6">
               <div className="onboarding-name-fields">
@@ -655,12 +659,14 @@ export function OnboardingPage() {
                   <Input autoComplete="family-name" value={lastName} maxLength={40} onChange={(event) => setLastName(event.currentTarget.value)} />
                 </FormField>
               </div>
-              {selectedGoal !== 'companion' && (
               <label className="field-row">
-                <span className="label">Bio <span className="label-aux">required</span></span>
+                <span className="label">Tell me about yourself <span className="label-aux">required</span></span>
                 <Textarea required className="min-h-28" value={bio} maxLength={500} onChange={(event) => setBio(event.currentTarget.value)} placeholder="For example: I can help you practice a new language, and I make everyday errands more fun." />
               </label>
-              )}
+              <label className="field-row">
+                <span className="label">Things you should know about me <span className="label-aux">optional</span></span>
+                <Textarea className="min-h-24" value={thingsToKnow} maxLength={500} onChange={(event) => setThingsToKnow(event.currentTarget.value)} placeholder="For example: I use a wheelchair, I am hard of hearing, or I need plans confirmed a day ahead." />
+              </label>
             </div>
           </div>
         )}
@@ -689,13 +695,24 @@ export function OnboardingPage() {
               <p className="lede mt-3">
                 {alreadyAccepted
                   ? 'Your acceptance is already recorded. Continue below when you are ready.'
-                  : verification.state === 'approved'
-                    ? 'Your identity check and safety review are approved. Agree to both documents below, then continue to Bookings when you are ready.'
-                    : verification.action === 'none'
-                      ? `${verification.guidance} Agree to both documents below, then continue to Bookings to follow its status, or explore after acceptance.`
-                      : 'Agree to both documents below, then complete a private government ID check and current selfie capture. Every submission is reviewed by the safety team before booking unlocks.'}
+                  : 'One step is left before you can book. Start with identity verification, then agree to both documents below.'}
               </p>
               {viewer.onboardingCompletedAt && <p className="onboarding-complete-note mt-4">Your welcome guide is already complete. Finishing again keeps your account setup intact.</p>}
+              <ol className="onboarding-next-steps mt-6">
+                <li>
+                  <span className="onboarding-next-step-number" aria-hidden="true">1</span>
+                  <div>
+                    <h3 className="text-h3">Verify your identity</h3>
+                    <p className="text-body muted mt-2">
+                      {verification.state === 'approved'
+                        ? `Your identity check and safety review are approved. ${verification.action === 'none' ? 'Continue below, then start booking when you are ready.' : 'Continue below to finish.'}`
+                        : verification.action === 'none'
+                          ? verification.guidance
+                          : 'Submit a private government ID and a current selfie. The safety team reviews every submission before booking unlocks.'}
+                    </p>
+                  </div>
+                </li>
+              </ol>
               {alreadyAccepted ? (
                 <AlreadyAcceptedNotice />
               ) : (
@@ -707,6 +724,16 @@ export function OnboardingPage() {
                   disabled={submitting}
                 />
               )}
+              <section className="onboarding-earn-card mt-6" aria-label="Optional earner path">
+                <div>
+                  <h3 className="text-h3">Want to earn too?</h3>
+                  <p className="text-body muted mt-2">This is optional. Set up a Companion profile whenever you are ready and earn from the Strengths you already share.</p>
+                  {!acceptanceSatisfied && <p className="text-meta mt-2">Accept both documents above to open Companion setup.</p>}
+                </div>
+                <Button intent="neutral" disabled={submitting || !acceptanceSatisfied} onClick={() => void finishToCompanionSetup()}>
+                  Set up Companion profile
+                </Button>
+              </section>
             </div>
           </div>
         )}
@@ -716,32 +743,34 @@ export function OnboardingPage() {
             <span className="onboarding-complete-mark" aria-hidden="true"><Check size={22} strokeWidth={2.25} /></span>
             <div>
               <p className="eyebrow">Step 5</p>
-              <h2 className="text-h1 mt-2">{isReacceptance ? 'Review and accept to finish.' : 'Set up your Companion profile.'}</h2>
+              <h2 className="text-h1 mt-2">{isReacceptance ? 'Review and accept to finish.' : 'Verify your identity, then set up your profile.'}</h2>
               <p className="lede mt-3">
                 {isReacceptance
                   ? 'Agree to both documents below to finish. Your existing Companion profile stays exactly as it is.'
-                  : 'Choose how you meet, set your amount, and describe the work or skills you can share. Your Companion details are saved only after you accept below, and identity verification is the only review step.'}
+                  : 'Two steps turn your account into an earning one. Verify who you are first, then describe the work or skills you can share.'}
               </p>
               {viewer.onboardingCompletedAt && <p className="onboarding-complete-note mt-4">Your welcome guide is already complete. Finishing again keeps your account setup intact.</p>}
               {!isReacceptance && (
-                <>
-                  <div className="onboarding-fields mt-6">
-                    <CompanionProfileFields
-                      values={companionValues}
-                      onChange={updateCompanionValues}
-                      selectedCategories={selectedCategories}
-                      onCategoriesChange={setSelectedCategories}
-                    />
-                  </div>
-                  <div className="onboarding-identity-after-application mt-6">
-                    <h3 className="text-h3">Next: identity verification</h3>
-                    <p className="text-body muted mt-2">
-                      {verification.state === 'approved'
-                        ? 'Your identity check is approved. Accept below, then continue to your Companion profile when you are ready.'
-                        : 'After acceptance, complete a private government ID check and current selfie capture. Every submission is reviewed by the safety team.'}
-                    </p>
-                  </div>
-                </>
+                <ol className="onboarding-next-steps mt-6">
+                  <li>
+                    <span className="onboarding-next-step-number" aria-hidden="true">1</span>
+                    <div>
+                      <h3 className="text-h3">Verify your identity</h3>
+                      <p className="text-body muted mt-2">{companionIdentityCardCopy}</p>
+                    </div>
+                  </li>
+                  <li>
+                    <span className="onboarding-next-step-number" aria-hidden="true">2</span>
+                    <div>
+                      <h3 className="text-h3">Set up your Companion profile</h3>
+                      <p className="text-body muted mt-2">Describe the work or skills you can share, choose your session format, activities, and your rate. Your profile stays hidden until your identity check is approved.</p>
+                      <Button intent="neutral" className="mt-3" disabled={submitting || !acceptanceSatisfied} onClick={() => void finishToCompanionSetup()}>
+                        Set up Companion profile
+                      </Button>
+                      {!acceptanceSatisfied && <p className="text-meta mt-2">Accept both documents below to open Companion setup.</p>}
+                    </div>
+                  </li>
+                </ol>
               )}
               {alreadyAccepted ? (
                 <AlreadyAcceptedNotice />

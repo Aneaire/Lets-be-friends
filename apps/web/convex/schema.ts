@@ -203,6 +203,7 @@ export default defineSchema({
     profileImageStorageId: v.optional(v.id('_storage')),
     profileImageUrl: v.optional(v.string()),
     bio: v.optional(v.string()),
+    thingsToKnow: v.optional(v.string()),
     onboardingGoal: v.optional(v.union(v.literal('member'), v.literal('companion'))),
     onboardingCompletedAt: v.optional(v.number()),
     referralPromptDismissedAt: v.optional(v.number()),

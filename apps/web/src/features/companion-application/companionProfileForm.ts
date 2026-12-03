@@ -10,6 +10,7 @@ export interface CompanionProfileValues {
   hourlyRatePesos: string
   city: string
   bio: string
+  thingsToKnow: string
   intro: string
 }
 
@@ -30,6 +31,7 @@ export function defaultCompanionProfileValues(
     hourlyRatePesos: overrides.hourlyRatePesos ?? companionProfileDefaults.defaultRatePesos,
     city: overrides.city ?? '',
     bio: overrides.bio ?? '',
+    thingsToKnow: overrides.thingsToKnow ?? '',
     intro: overrides.intro ?? '',
   }
 }
@@ -57,6 +59,9 @@ export function validateCompanionProfile(
   }
   if (bio.length > companionProfileDefaults.bioMaxLength) {
     return { ok: false, message: `Keep your bio to ${companionProfileDefaults.bioMaxLength} characters or fewer.` }
+  }
+  if (values.thingsToKnow.trim().length > companionProfileDefaults.bioMaxLength) {
+    return { ok: false, message: `Keep the things you should know note to ${companionProfileDefaults.bioMaxLength} characters or fewer.` }
   }
   if (values.mode !== 'online' && !values.city.trim()) {
     return { ok: false, message: 'Add the city where you can meet in person.' }
@@ -89,6 +94,7 @@ export interface CompanionProfilePayload {
   mode: CompanionProfileMode
   hourlyRateCentavos: number
   bio: string
+  thingsToKnow?: string
 }
 
 export function buildCompanionProfilePayload(
@@ -105,6 +111,7 @@ export function buildCompanionProfilePayload(
     mode: values.mode,
     hourlyRateCentavos: Math.round(Number(values.hourlyRatePesos) * 100),
     bio: values.bio.trim(),
+    ...(values.thingsToKnow.trim() ? { thingsToKnow: values.thingsToKnow.trim() } : {}),
   }
 }
 

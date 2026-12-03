@@ -176,6 +176,7 @@ function CompanionDetail({ companion, reviewId, commentId }: { companion: Compan
           <Detail label="Everyday help and activities" value={companion.categories.join(', ')} />
           <Detail label="Session format" value={modeLabels.join(' and ')} />
           {companion.boundaries.length ? <Detail label="Boundaries" value={companion.boundaries.join(', ')} /> : null}
+          {companion.thingsToKnow ? <Detail label="Things you should know about me" value={companion.thingsToKnow} /> : null}
         </View>
         {companion.rateLabel ? <RateHighlight value={companion.rateLabel} /> : null}
         <View style={styles.availability}>

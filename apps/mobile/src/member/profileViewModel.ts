@@ -10,6 +10,7 @@ export type ProfileViewer = {
   verificationStatus: 'not_started' | 'pending' | 'approved' | 'rejected'
   identityEligible: boolean
   bio?: string | null
+  thingsToKnow?: string | null
   onboardingCategories?: string[] | null
   referralBadge?: string | null
   approximateLatitude?: number | null

@@ -30,6 +30,7 @@ export type DiscoveryCompanionViewModel = {
 
 export type CompanionDetailViewModel = DiscoveryCompanionViewModel & {
   bio?: string
+  thingsToKnow?: string
   boundaries: string[]
   /** `undefined` is a legacy profile; `[]` explicitly pauses new requests. */
   weeklyAvailability?: Array<{ weekday: number; startMinutes: number; endMinutes: number }>
@@ -53,6 +54,7 @@ export type ApprovedCompanionRecord = {
   bookable?: boolean
   viewerBookingEligibility?: ViewerBookingEligibility
   bio?: string
+  thingsToKnow?: string
   boundaries?: string[]
   userId?: string
   saved?: boolean
@@ -96,6 +98,7 @@ export function mapPublicCompanion(companion: ApprovedCompanionRecord): Companio
     source: 'convex',
     verified: companion.verified ?? true,
     bio: companion.bio,
+    thingsToKnow: companion.thingsToKnow,
     boundaries: companion.boundaries ?? [],
     weeklyAvailability: companion.weeklyAvailability,
   }

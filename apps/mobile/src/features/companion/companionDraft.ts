@@ -10,13 +10,13 @@ export function normalizeCompanionDraft(value: unknown): CompanionApplicationFor
   if (!value || typeof value !== 'object') return null
   const draft = value as CompanionApplicationForm
   if (!['online', 'in_person', 'both'].includes(draft.mode)) return null
-  for (const key of ['city', 'hourlyRatePesos', 'bio', 'intro', 'boundaries', 'applicationNote'] as const) {
+  for (const key of ['city', 'hourlyRatePesos', 'bio', 'thingsToKnow', 'intro', 'boundaries', 'applicationNote'] as const) {
     if (typeof draft[key] !== 'string' || draft[key].length > 10000) return null
   }
   for (const key of ['strengths', 'categories'] as const) {
     if (!Array.isArray(draft[key]) || draft[key].length > 100 || !draft[key].every(item => typeof item === 'string')) return null
   }
-  return { mode: draft.mode, city: draft.city, hourlyRatePesos: draft.hourlyRatePesos, bio: draft.bio, intro: draft.intro, boundaries: draft.boundaries, applicationNote: draft.applicationNote, strengths: [...draft.strengths], categories: [...draft.categories] }
+  return { mode: draft.mode, city: draft.city, hourlyRatePesos: draft.hourlyRatePesos, bio: draft.bio, thingsToKnow: draft.thingsToKnow, intro: draft.intro, boundaries: draft.boundaries, applicationNote: draft.applicationNote, strengths: [...draft.strengths], categories: [...draft.categories] }
 }
 export function hydrateCompanionForm(application: SavedCompanionApplication | null, draft: unknown) {
   return { ...initialCompanionApplicationForm(application), ...normalizeCompanionDraft(draft) }

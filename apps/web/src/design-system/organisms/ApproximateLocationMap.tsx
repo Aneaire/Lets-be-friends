@@ -26,6 +26,7 @@ function MapPlaceholder() {
 
 export function ApproximateLocationMap({
   location,
+  cameraCenter,
   onChange,
   onMoveEnd,
   radiusKm,
@@ -37,6 +38,8 @@ export function ApproximateLocationMap({
   onSelectPerson,
 }: {
   location: Coordinates | null
+  /** Camera target when it should differ from the marker location. */
+  cameraCenter?: Coordinates | null
   onChange?: (location: Coordinates) => void
   onMoveEnd?: (center: Coordinates) => void
   radiusKm?: number
@@ -62,6 +65,7 @@ export function ApproximateLocationMap({
           <Suspense fallback={<MapPlaceholder />}>
             <ApproximateLocationMapClient
               location={location}
+              cameraCenter={cameraCenter}
               radiusKm={radiusKm}
               tone={tone}
               interactive={interactive}

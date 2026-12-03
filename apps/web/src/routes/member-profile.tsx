@@ -74,6 +74,12 @@ function MemberProfilePage() {
             {profile.identityVerified ? 'Identity checked' : 'Not identity checked'}
           </span>
           <p className="member-profile-bio">{profile.bio || 'This person has not added a bio yet.'}</p>
+          {profile.thingsToKnow && (
+            <div className="member-profile-interests">
+              <p className="eyebrow">Things you should know about me</p>
+              <p className="member-profile-bio mt-1">{profile.thingsToKnow}</p>
+            </div>
+          )}
           {profile.onboardingCategories.length > 0 && (
             <div className="member-profile-interests">
               <p className="eyebrow">Interested in</p>

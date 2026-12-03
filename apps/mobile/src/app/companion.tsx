@@ -22,6 +22,8 @@ import { PageSkeleton } from '@/design-system/templates/PageSkeleton'
 import { AppText } from '@/design-system/atoms/Typography'
 import {
   COMPANION_BIO_PLACEHOLDER,
+  COMPANION_THINGS_TO_KNOW_MAX_LENGTH,
+  COMPANION_THINGS_TO_KNOW_PLACEHOLDER,
   companionApplicationStatusCopy,
   initialCompanionApplicationForm,
   type CompanionApplicationForm,
@@ -232,6 +234,7 @@ function ReadyCompanionScreen({ member }: { member: Extract<ReturnType<typeof us
           <ModePicker value={form.mode} onChange={(mode) => editForm((current) => ({ ...current, mode }))} disabled={busy !== null} />
           <FormField label="How can you help or spend the time?" value={form.intro} onChange={(intro) => editForm((current) => ({ ...current, intro }))} theme={theme} disabled={busy !== null} multiline maxLength={500} hint={`${form.intro.length}/500 characters, minimum 40`} />
           <FormField label="Tell me about yourself" value={form.bio} onChange={(bio) => editForm((current) => ({ ...current, bio }))} theme={theme} disabled={busy !== null} multiline maxLength={500} placeholder={COMPANION_BIO_PLACEHOLDER} hint="Required. Your member profile bio, shown on your public profile." />
+          <FormField label="Things you should know about me, optional" value={form.thingsToKnow} onChange={(thingsToKnow) => editForm((current) => ({ ...current, thingsToKnow }))} theme={theme} disabled={busy !== null} multiline maxLength={COMPANION_THINGS_TO_KNOW_MAX_LENGTH} placeholder={COMPANION_THINGS_TO_KNOW_PLACEHOLDER} hint="Practical details members should plan around, such as access needs or communication preferences." />
           <FormField label={form.mode === 'online' ? 'Timezone or broad region, optional' : 'City'} value={form.city} onChange={(city) => editForm((current) => ({ ...current, city }))} theme={theme} disabled={busy !== null} />
         </> : null}
         {setupStep === 1 ? <>

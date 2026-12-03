@@ -1,4 +1,4 @@
-import { canSaveProfileEdit, profileEditFieldCopy, PROFILE_BIO_MAX, PROFILE_NAME_MAX } from '@/member/profileEditFields'
+import { canSaveProfileEdit, profileEditFieldCopy, PROFILE_BIO_MAX, PROFILE_NAME_MAX, PROFILE_THINGS_TO_KNOW_MAX } from '@/member/profileEditFields'
 
 describe('profile edit field copy', () => {
   it('shows the live character counter for title and bio', () => {
@@ -35,6 +35,16 @@ describe('profile edit field copy', () => {
     const result = profileEditFieldCopy('Alex', 'b'.repeat(PROFILE_BIO_MAX + 1))
     expect(result.bioError).toBe(`Bio must be ${PROFILE_BIO_MAX} characters or fewer.`)
     expect(canSaveProfileEdit(result.nameLength, result.bioLength, false)).toBe(false)
+  })
+
+  it('allows an optional thingsToKnow note and rejects values past the maximum', () => {
+    const empty = profileEditFieldCopy('Alex', 'Coffee enthusiast', '')
+    expect(empty.thingsToKnowError).toBeUndefined()
+    expect(canSaveProfileEdit(empty.nameLength, empty.bioLength, false, empty.thingsToKnowLength)).toBe(true)
+
+    const tooLong = profileEditFieldCopy('Alex', 'Coffee enthusiast', 'x'.repeat(PROFILE_THINGS_TO_KNOW_MAX + 1))
+    expect(tooLong.thingsToKnowError).toBe(`Things you should know about me must be ${PROFILE_THINGS_TO_KNOW_MAX} characters or fewer.`)
+    expect(canSaveProfileEdit(tooLong.nameLength, tooLong.bioLength, false, tooLong.thingsToKnowLength)).toBe(false)
   })
 })
 

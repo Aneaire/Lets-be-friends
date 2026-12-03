@@ -77,7 +77,26 @@ vi.mock('../../src/features/identity/IdentityVerificationFlow', () => ({
 }))
 
 vi.mock('../../src/design-system/organisms/ApproximateLocationMap', () => ({
-  ApproximateLocationMap: () => <div data-testid="approx-map" />,
+  ApproximateLocationMap: ({ onChange, pinnable, cameraCenter }: {
+    onChange?: (location: { latitude: number; longitude: number }) => void
+    pinnable?: boolean
+    cameraCenter?: { latitude: number; longitude: number } | null
+  }) => (
+    <div
+      data-testid="approx-map"
+      data-pinnable={pinnable ? 'true' : 'false'}
+      data-camera={cameraCenter ? `${cameraCenter.latitude},${cameraCenter.longitude}` : 'none'}
+    >
+      {onChange && (
+        <button
+          type="button"
+          onClick={() => onChange({ latitude: 15.1456789, longitude: 120.5851234 })}
+        >
+          Place preview pin
+        </button>
+      )}
+    </div>
+  ),
 }))
 
 import { OnboardingPage } from '../../src/routes/onboarding'
@@ -156,7 +175,7 @@ async function goToStep5Member() {
   fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
   fireEvent.change(screen.getByLabelText('First name'), { target: { value: 'Maya' } })
   fireEvent.change(screen.getByLabelText('Last name'), { target: { value: 'Santos' } })
-  fireEvent.change(screen.getByLabelText(/Bio/), { target: { value: 'I can help you practice a new language.' } })
+  fireEvent.change(screen.getByLabelText(/Tell me about yourself/), { target: { value: 'I can help you practice a new language.' } })
   fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }))
   fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
   await screen.findByText('Review and accept to finish.')
@@ -168,6 +187,17 @@ function checkBothBoxes() {
 }
 
 describe('onboarding route', () => {
+  it('labels the two goal paths as Rent a Friend and Create an account and earn', async () => {
+    render(<OnboardingPage />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
+    await screen.findByText('What would you like to do here?')
+
+    expect(screen.getByText('Rent a Friend')).toBeTruthy()
+    expect(screen.getByText('Create an account and earn')).toBeTruthy()
+    expect(screen.queryByText('Find a Companion')).toBeNull()
+    expect(screen.queryByText('Become a Companion')).toBeNull()
+  })
+
   it('offers the referral code card once on the goal step', async () => {
     state.referral = {
       code: null,
@@ -181,8 +211,11 @@ describe('onboarding route', () => {
     }
     await goToStep2()
 
+    const addButton = screen.getByRole('button', { name: 'Add referral code' })
+    expect(addButton.className).toContain('btn-neutral')
     fireEvent.change(screen.getByLabelText(/Referral code/), { target: { value: 'ab-cd12' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Add referral code' }))
+    expect(screen.getByRole('button', { name: 'Add referral code' }).className).toContain('btn-self')
+    fireEvent.click(addButton)
 
     await waitFor(() => expect(state.attributeReferral).toHaveBeenCalledWith(expect.objectContaining({ code: 'ABCD12' })))
   })
@@ -318,7 +351,49 @@ describe('onboarding route', () => {
 
     expect(getCurrentPosition).toHaveBeenCalledTimes(1)
     expect(await screen.findByText('Device location applied to this preview. Only the two-decimal rounded result will be saved in Step 5.')).toBeTruthy()
+    expect(screen.getByTestId('approx-map').getAttribute('data-camera')).toBe('15.15,120.59')
     expect(screen.queryByRole('button', { name: 'Apply rounded location' })).toBeNull()
+  })
+
+  it('lets the member place a pin on the map instead of sharing device location', async () => {
+    state.viewer = unacceptedViewer({ approximateLatitude: undefined, approximateLongitude: undefined })
+    render(<OnboardingPage />)
+
+    await screen.findByText(/Let’s start with what brings you here/i)
+    expect(screen.getByTestId('approx-map').getAttribute('data-pinnable')).toBe('true')
+    expect(screen.getByTestId('approx-map').getAttribute('data-camera')).toBe('none')
+    const continueButton = screen.getByRole('button', { name: 'Continue' }) as HTMLButtonElement
+    expect(continueButton.disabled).toBe(true)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Place preview pin' }))
+    expect(await screen.findByText(/Pin placed/)).toBeTruthy()
+    // Placing a pin moves the marker but leaves the camera where the member
+    // was looking, so the view never jumps closer to the pin.
+    expect(screen.getByTestId('approx-map').getAttribute('data-camera')).toBe('none')
+    await waitFor(() => expect(continueButton.disabled).toBe(false))
+
+    fireEvent.click(continueButton)
+    await screen.findByText('What would you like to do here?')
+  })
+
+  it('keeps the current map view when a pin is placed after a device location', async () => {
+    state.viewer = unacceptedViewer({ approximateLatitude: undefined, approximateLongitude: undefined })
+    const getCurrentPosition = vi.fn((success: (position: { coords: { latitude: number; longitude: number } }) => void) => {
+      success({ coords: { latitude: 15.1456789, longitude: 120.5851234 } })
+    })
+    Object.defineProperty(window.navigator, 'geolocation', {
+      configurable: true,
+      value: { getCurrentPosition },
+    })
+
+    render(<OnboardingPage />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Use device location' }))
+    await screen.findByText('Device location applied to this preview. Only the two-decimal rounded result will be saved in Step 5.')
+    expect(screen.getByTestId('approx-map').getAttribute('data-camera')).toBe('15.15,120.59')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Place preview pin' }))
+    await screen.findByText(/Pin placed/)
+    expect(screen.getByTestId('approx-map').getAttribute('data-camera')).toBe('15.15,120.59')
   })
 
   it('uses design-system fields with controlled values on the profile step', async () => {
@@ -330,7 +405,7 @@ describe('onboarding route', () => {
 
     const firstName = screen.getByLabelText('First name') as HTMLInputElement
     const lastName = screen.getByLabelText('Last name') as HTMLInputElement
-    const bio = screen.getByLabelText(/Bio/) as HTMLTextAreaElement
+    const bio = screen.getByLabelText(/Tell me about yourself/) as HTMLTextAreaElement
     expect(firstName.value).toBe('Maya')
     expect(lastName.value).toBe('Santos')
 
@@ -338,6 +413,44 @@ describe('onboarding route', () => {
     fireEvent.change(bio, { target: { value: 'I like unhurried errands.' } })
     expect(firstName.value).toBe('Maya Rose')
     expect(bio.value).toBe('I like unhurried errands.')
+  })
+
+  it('saves the optional things-you-should-know note from the profile step', async () => {
+    state.viewer = unacceptedViewer()
+    render(<OnboardingPage />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
+    fireEvent.change(screen.getByLabelText(/Things you should know about me/), { target: { value: '  I use a wheelchair.  ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }))
+
+    await waitFor(() => expect(state.updateProfile).toHaveBeenCalledWith(expect.objectContaining({
+      thingsToKnow: 'I use a wheelchair.',
+    })))
+  })
+
+  it('shows the public bio field on the profile step for the Companion path too', async () => {    state.viewer = unacceptedViewer()
+    render(<OnboardingPage />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
+    await screen.findByText('What would you like to do here?')
+    fireEvent.click(screen.getByRole('radio', { name: /Create an account and earn/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+
+    await screen.findByText('Confirm your public profile.')
+    fireEvent.change(screen.getByLabelText('First name'), { target: { value: 'Maya' } })
+    fireEvent.change(screen.getByLabelText('Last name'), { target: { value: 'Santos' } })
+    fireEvent.change(screen.getByLabelText(/Tell me about yourself/), { target: { value: '   ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }))
+
+    expect((await screen.findByRole('alert')).textContent).toContain('Add a short bio')
+    expect(state.updateProfile).not.toHaveBeenCalled()
+
+    fireEvent.change(screen.getByLabelText(/Tell me about yourself/), { target: { value: 'I can help with weekend errands.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }))
+    await waitFor(() => expect(state.updateProfile).toHaveBeenCalledWith(expect.objectContaining({
+      bio: 'I can help with weekend errands.',
+    })))
   })
 
   it('announces a validation error with an inline notice and stays on the profile step', async () => {
@@ -362,7 +475,7 @@ describe('onboarding route', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
-    fireEvent.change(screen.getByLabelText(/Bio/), { target: { value: 'I can help you practice a new language.' } })
+    fireEvent.change(screen.getByLabelText(/Tell me about yourself/), { target: { value: 'I can help you practice a new language.' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }))
 
     await waitFor(() => expect(state.updateProfile).toHaveBeenCalledOnce())
@@ -449,7 +562,7 @@ describe('onboarding route', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
     fireEvent.change(screen.getByLabelText('First name'), { target: { value: 'Maya' } })
     fireEvent.change(screen.getByLabelText('Last name'), { target: { value: 'Santos' } })
-    fireEvent.change(screen.getByLabelText(/Bio/), { target: { value: 'I can help you practice a new language.' } })
+    fireEvent.change(screen.getByLabelText(/Tell me about yourself/), { target: { value: 'I can help you practice a new language.' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
     await screen.findByText('Review and accept to finish.')
@@ -533,7 +646,7 @@ describe('onboarding route', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
     fireEvent.change(screen.getByLabelText('First name'), { target: { value: 'Maya' } })
     fireEvent.change(screen.getByLabelText('Last name'), { target: { value: 'Santos' } })
-    fireEvent.change(screen.getByLabelText(/Bio/), { target: { value: 'I can help you practice a new language.' } })
+    fireEvent.change(screen.getByLabelText(/Tell me about yourself/), { target: { value: 'I can help you practice a new language.' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
     await screen.findByText('Review and accept to finish.')
@@ -564,7 +677,7 @@ describe('onboarding route', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
     fireEvent.change(screen.getByLabelText('First name'), { target: { value: 'Maya' } })
     fireEvent.change(screen.getByLabelText('Last name'), { target: { value: 'Santos' } })
-    fireEvent.change(screen.getByLabelText(/Bio/), { target: { value: 'I can help you practice a new language.' } })
+    fireEvent.change(screen.getByLabelText(/Tell me about yourself/), { target: { value: 'I can help you practice a new language.' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
     await screen.findByText('Review and accept to finish.')
@@ -572,7 +685,7 @@ describe('onboarding route', () => {
     expect((screen.getByRole('checkbox', { name: /I agree to the Privacy Policy/ }) as HTMLInputElement).checked).toBe(false)
   })
 
-  it('collects the full Companion profile on Step 5 and submits it only after both acceptances', async () => {
+  it('shows the two next-step cards on Step 5 and opens Companion setup without collecting the profile', async () => {
     state.viewer = unacceptedViewer({
       onboardingGoal: 'companion',
       onboardingCategories: ['Good company'],
@@ -584,34 +697,29 @@ describe('onboarding route', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
 
-    expect(screen.getAllByRole('checkbox')).toHaveLength(2)
-    const saveButton = screen.getByRole('button', { name: 'Save and verify identity' }) as HTMLButtonElement
-    expect(saveButton.disabled).toBe(true)
+    expect(screen.getByText('Verify your identity')).toBeTruthy()
+    expect(screen.getByText('Set up your Companion profile')).toBeTruthy()
+    expect(screen.queryByLabelText(/Tell me about yourself/)).toBeNull()
+    expect(screen.queryByLabelText(/What work or skills could you share/)).toBeNull()
 
-    const bio = await screen.findByLabelText(/Tell me about yourself/) as HTMLTextAreaElement
-    fireEvent.change(bio, { target: { value: 'I like helping neighbors.' } })
-    const skills = await screen.findByLabelText(/What work or skills could you share/) as HTMLTextAreaElement
-    fireEvent.change(skills, { target: { value: 'I can teach guitar and help with everyday errands.' } })
-    fireEvent.change(screen.getByLabelText(/City/), { target: { value: 'Bacolor' } })
-    expect(state.submitCompanionProfile).not.toHaveBeenCalled()
+    expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+    const setupButton = screen.getByRole('button', { name: 'Set up Companion profile' }) as HTMLButtonElement
+    const finishButton = screen.getByRole('button', { name: 'Accept and verify identity' }) as HTMLButtonElement
+    expect(setupButton.disabled).toBe(true)
+    expect(finishButton.disabled).toBe(true)
 
     checkBothBoxes()
-    await waitFor(() => expect(saveButton.disabled).toBe(false))
-    fireEvent.click(saveButton)
+    await waitFor(() => expect(setupButton.disabled).toBe(false))
+    await waitFor(() => expect(finishButton.disabled).toBe(false))
+    fireEvent.click(setupButton)
 
     await waitFor(() => expect(state.saveLocation).toHaveBeenCalled())
-    await waitFor(() => expect(state.submitCompanionProfile).toHaveBeenCalledWith(expect.objectContaining({
-      intro: 'I can teach guitar and help with everyday errands.',
-      city: 'Bacolor',
-      bio: 'I like helping neighbors.',
-      categories: ['Good company'],
-      mode: 'both',
-      hourlyRateCentavos: 50_000,
-    })))
     await waitFor(() => expect(state.completeOnboarding).toHaveBeenCalledWith({ goal: 'companion' }))
+    await waitFor(() => expect(state.navigate).toHaveBeenCalledWith({ to: '/become-companion' }))
+    expect(state.submitCompanionProfile).not.toHaveBeenCalled()
   })
 
-  it('labels the approved Companion final action as a finishing save', async () => {
+  it('labels the approved Companion final action as Accept and continue', async () => {
     state.viewer = unacceptedViewer({
       onboardingGoal: 'companion',
       onboardingCategories: ['Good company'],
@@ -626,20 +734,36 @@ describe('onboarding route', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
 
     expect(screen.queryByRole('button', { name: /Skip for now|Finish and set up later/ })).toBeNull()
-    const saveButton = screen.getByRole('button', { name: 'Save Companion profile and finish' }) as HTMLButtonElement
-    expect(saveButton.disabled).toBe(true)
-    const bio = await screen.findByLabelText(/Tell me about yourself/) as HTMLTextAreaElement
-    fireEvent.change(bio, { target: { value: 'I like helping neighbors.' } })
-    const skills = await screen.findByLabelText(/What work or skills could you share/) as HTMLTextAreaElement
-    fireEvent.change(skills, { target: { value: 'I can teach guitar and help with everyday errands.' } })
-    fireEvent.change(screen.getByLabelText(/City/), { target: { value: 'Bacolor' } })
+    const finishButton = screen.getByRole('button', { name: 'Accept and continue' }) as HTMLButtonElement
+    expect(finishButton.disabled).toBe(true)
     checkBothBoxes()
-    await waitFor(() => expect(saveButton.disabled).toBe(false))
-    fireEvent.click(saveButton)
+    await waitFor(() => expect(finishButton.disabled).toBe(false))
+    fireEvent.click(finishButton)
+
     await waitFor(() => expect(state.saveLocation).toHaveBeenCalled())
-    await waitFor(() => expect(state.submitCompanionProfile).toHaveBeenCalled())
     await waitFor(() => expect(state.completeOnboarding).toHaveBeenCalledWith({ goal: 'companion' }))
     expect(state.navigate).toHaveBeenCalled()
+    expect(state.submitCompanionProfile).not.toHaveBeenCalled()
+  })
+
+  it('offers the optional earner card at the bottom of the member Step 5', async () => {
+    state.viewer = unacceptedViewer()
+    render(<OnboardingPage />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
+
+    expect(screen.getByText('Want to earn too?')).toBeTruthy()
+    const setupButton = screen.getByRole('button', { name: 'Set up Companion profile' }) as HTMLButtonElement
+    expect(setupButton.disabled).toBe(true)
+    checkBothBoxes()
+    await waitFor(() => expect(setupButton.disabled).toBe(false))
+    fireEvent.click(setupButton)
+
+    await waitFor(() => expect(state.completeOnboarding).toHaveBeenCalledWith({ goal: 'member' }))
+    await waitFor(() => expect(state.navigate).toHaveBeenCalledWith({ to: '/become-companion' }))
   })
 
   it('lets a returning Companion reaccept with Accept and continue without touching the profile', async () => {
@@ -669,7 +793,7 @@ describe('onboarding route', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
     fireEvent.change(screen.getByLabelText('First name'), { target: { value: 'Anna Changed' } })
-    fireEvent.change(screen.getByLabelText(/Bio/), { target: { value: 'Anna bio.' } })
+    fireEvent.change(screen.getByLabelText(/Tell me about yourself/), { target: { value: 'Anna bio.' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
     await screen.findByText('Review and accept to finish.')
@@ -685,7 +809,7 @@ describe('onboarding route', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
     expect((screen.getByLabelText('First name') as HTMLInputElement).value).toBe('Maya')
-    fireEvent.change(screen.getByLabelText(/Bio/), { target: { value: 'Bob bio.' } })
+    fireEvent.change(screen.getByLabelText(/Tell me about yourself/), { target: { value: 'Bob bio.' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
     await screen.findByText('Review and accept to finish.')
@@ -699,7 +823,7 @@ describe('onboarding route', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
     fireEvent.change(screen.getByLabelText('First name'), { target: { value: 'Anna Changed' } })
-    fireEvent.change(screen.getByLabelText(/Bio/), { target: { value: 'Anna bio.' } })
+    fireEvent.change(screen.getByLabelText(/Tell me about yourself/), { target: { value: 'Anna bio.' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
     await screen.findByText('Review and accept to finish.')

@@ -421,6 +421,7 @@ async function clearAccountRows(ctx: any, viewer: any) {
     profileImageStorageId: undefined,
     profileImageUrl: undefined,
     bio: undefined,
+    thingsToKnow: undefined,
     onboardingGoal: undefined,
     referralBadge: undefined,
     approximateLatitude: undefined,

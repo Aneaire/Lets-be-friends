@@ -24,7 +24,7 @@ export function ReferralCodeCard({
   error: string
   notice: string
   savedForUserId?: string
-  submitIntent?: 'social' | 'neutral'
+  submitIntent?: 'self' | 'social' | 'neutral'
   onSubmit: (code: string) => void
   onSkip: () => void
   onRemoveSaved?: () => void
@@ -127,7 +127,7 @@ export function ReferralCodeCard({
         />
       </FormField>
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" intent={submitIntent} size="small" loading={busy} loadingLabel="Adding code..." disabled={!code.trim() || dismissing}>
+        <Button type="submit" intent={code.trim() ? submitIntent : 'neutral'} size="small" loading={busy} loadingLabel="Adding code..." disabled={!code.trim() || dismissing}>
           Add referral code
         </Button>
         <Button type="button" intent="ghost" size="small" onClick={onSkip} loading={dismissing} loadingLabel="Dismissing..." disabled={busy}>
