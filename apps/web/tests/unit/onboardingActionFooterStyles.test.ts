@@ -30,7 +30,7 @@ describe('onboarding action footer styles', () => {
   it('carries the skip font size on the wrapper, never on the button', () => {
     // An unlayered `button { font: inherit }` rule outranks every layered rule, so
     // a font-size set on .onboarding-skip itself would be silently ignored.
-    expect(styles).toMatch(/\.onboarding-skip-row\s*\{[\s\S]*?font-size:\s*0\.8125rem;/s)
+    expect(styles).toMatch(/\.onboarding-skip-row\s*\{[\s\S]*?font-size:\s*0\.9375rem;/s)
     expect(styles).not.toMatch(/\.onboarding-skip\s*\{[^}]*font-size:/s)
   })
 })

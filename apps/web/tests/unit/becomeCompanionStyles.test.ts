@@ -31,8 +31,8 @@ describe('Become Companion layout styles', () => {
 
   it('keeps inactive editor steps hidden and provides a mobile layout', () => {
     expect(styles).toMatch(/\.companion-editor-step\[hidden\]\s*\{\s*display:\s*none;/s)
-    expect(styles).toMatch(/\.companion-editor-step \.label\s*\{[\s\S]*font-size:\s*0\.9375rem;[\s\S]*font-weight:\s*680;/s)
-    expect(styles).toMatch(/\.companion-editor-step \.label-aux\s*\{[\s\S]*font-size:\s*0\.8125rem;/s)
+    expect(styles).toMatch(/\.companion-editor-step \.label\s*\{[\s\S]*font-size:\s*1rem;[\s\S]*font-weight:\s*680;/s)
+    expect(styles).toMatch(/\.companion-editor-step \.label-aux\s*\{[\s\S]*font-size:\s*0\.9375rem;/s)
     expect(styles).toMatch(/@media \(max-width: 680px\)[\s\S]*\.companion-mode-options\s*\{\s*grid-template-columns:\s*1fr;/s)
     expect(styles).toMatch(/@media \(max-width: 680px\)[\s\S]*\.companion-editor-step \.label-aux\s*\{\s*display:\s*block;[\s\S]*margin-top:\s*0\.15rem;/s)
     expect(styles).toMatch(/@media \(max-width: 680px\)[\s\S]*\.companion-editor-actions\s*\{\s*position:\s*static;\s*display:\s*grid;\s*grid-template-columns:\s*minmax\(5\.5rem, auto\) minmax\(0, 1fr\);/s)

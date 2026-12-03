@@ -149,7 +149,7 @@ export const MEASURE = () => {
     scrollWidth: root.scrollWidth,
     overflowX: root.scrollWidth - root.clientWidth,
     minFont: fontSizes.length ? Math.min(...fontSizes.map((f) => f.size)) : null,
-    below13: fontSizes.filter((f) => f.size < 13).slice(0, 12),
+    below14: fontSizes.filter((f) => f.size < 14).slice(0, 12),
     worstContrast: contrast.sort((a, b) => a.ratio - b.ratio).slice(0, 8),
     contrastFailures: contrast.filter((c) => (c.size >= 24 ? c.ratio < 3 : c.ratio < 4.5)).slice(0, 8),
     unverifiedContrast,
