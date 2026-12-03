@@ -187,12 +187,12 @@ function checkBothBoxes() {
 }
 
 describe('onboarding route', () => {
-  it('labels the two goal paths as Rent a Friend and Create an account and earn', async () => {
+  it('labels the two goal paths as Rent a Friend / Service and Create an account and earn', async () => {
     render(<OnboardingPage />)
     fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
     await screen.findByText('What would you like to do here?')
 
-    expect(screen.getByText('Rent a Friend')).toBeTruthy()
+    expect(screen.getByText('Rent a Friend / Service')).toBeTruthy()
     expect(screen.getByText('Create an account and earn')).toBeTruthy()
     expect(screen.queryByText('Find a Companion')).toBeNull()
     expect(screen.queryByText('Become a Companion')).toBeNull()

@@ -602,7 +602,7 @@ export function OnboardingPage() {
                     onChange={() => setGoal('member')}
                   />
                   <span className="onboarding-choice-marker" aria-hidden="true">01</span>
-                  <span><strong>Rent a Friend</strong><small>Find everyday help, friendly company, or someone for an online or nearby plan.</small></span>
+                  <span><strong>Rent a Friend / Service</strong><small>Find everyday help, friendly company, or someone for an online or nearby plan.</small></span>
                 </label>
                 <label data-selected={selectedGoal === 'companion'}>
                   <input
