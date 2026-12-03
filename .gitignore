@@ -26,3 +26,6 @@ artifacts/*.apk
 
 # Local and downloaded release bundles
 artifacts/*.aab
+
+# Private tester contact lists
+docs/play-store-assets/tester-emails.csv
