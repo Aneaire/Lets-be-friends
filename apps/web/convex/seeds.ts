@@ -2042,3 +2042,67 @@ export const seedReferralHeldReward = internalMutation({
     return { referralId, rewardId }
   },
 })
+
+const MULTI_IMAGE_SEED_URLS = [
+  'https://picsum.photos/seed/lbf-coffee-1/900/700.jpg',
+  'https://picsum.photos/seed/lbf-walk-2/900/700.jpg',
+  'https://picsum.photos/seed/lbf-park-3/900/700.jpg',
+] as const
+
+export const seedInsertMultiImagePost = internalMutation({
+  args: {
+    confirm: developmentConfirmation,
+    media: v.array(v.object({
+      storageId: v.id('_storage'),
+      contentType: v.string(),
+      size: v.number(),
+    })),
+  },
+  handler: async (ctx, args) => {
+    requireDevelopmentConfirmation(args.confirm)
+    const users = await ctx.db.query('users').take(50)
+    const author = users.find((u) => !u.suspended && !u.deletedAt && u.role === 'companion')
+      ?? users.find((u) => !u.suspended && !u.deletedAt)
+    if (!author) throw new ConvexError('No active user available to author the multi-image seed post')
+    const now = Date.now()
+    const postId = await ctx.db.insert('posts', {
+      authorId: author._id,
+      body: 'Weekend coffee walk photos from three stops around the neighborhood. Open any photo and swipe to browse all three.',
+      media: args.media.map((item) => ({
+        storageId: item.storageId,
+        kind: 'image' as const,
+        contentType: item.contentType,
+        size: item.size,
+      })),
+      reportable: true,
+      hidden: false,
+      likeCount: 3,
+      commentCount: 0,
+      savedCount: 1,
+      createdAt: now,
+      updatedAt: now,
+    })
+    return { postId, authorId: author._id, imageCount: args.media.length }
+  },
+})
+
+export const seedMultiImageFeedPost = internalAction({
+  args: { confirm: developmentConfirmation },
+  handler: async (ctx, args): Promise<{ postId: Id<'posts'>; authorId: Id<'users'>; imageCount: number }> => {
+    requireDevelopmentConfirmation(args.confirm)
+    const media = []
+    for (const url of MULTI_IMAGE_SEED_URLS) {
+      const response = await fetch(url)
+      if (!response.ok) throw new ConvexError(`Failed to fetch seed image from ${url} (${response.status})`)
+      const contentType = response.headers.get('content-type')?.split(';')[0]?.trim() || 'image/jpeg'
+      const bytes = await response.arrayBuffer()
+      const blob = new Blob([bytes], { type: contentType })
+      const storageId = await ctx.storage.store(blob)
+      media.push({ storageId, contentType, size: blob.size })
+    }
+    return await ctx.runMutation(internal.seeds.seedInsertMultiImagePost, {
+      confirm: 'development',
+      media,
+    })
+  },
+})

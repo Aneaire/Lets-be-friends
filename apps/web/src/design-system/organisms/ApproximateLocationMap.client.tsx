@@ -34,6 +34,7 @@ export default function ApproximateLocationMapClient({
   interactive,
   pinnable,
   onChange,
+  onMoveEnd,
   people,
   onSelectPerson,
 }: {
@@ -43,6 +44,7 @@ export default function ApproximateLocationMapClient({
   interactive: boolean
   pinnable: boolean
   onChange?: (location: Coordinates) => void
+  onMoveEnd?: (center: Coordinates) => void
   people?: MapPerson[]
   onSelectPerson?: (key: string) => void
 }) {
@@ -110,6 +112,7 @@ export default function ApproximateLocationMapClient({
         ? 'Interactive location map. Pan and zoom, then click or press Enter to place the pin at map center.'
         : 'Location map. Pan and zoom to browse; the pin stays fixed.'}
       onClick={pinnable ? updateLocation : undefined}
+      onMoveEnd={onMoveEnd}
       onInitialLoadError={handleInitialLoadError}
     >
       {location && radiusKm && (

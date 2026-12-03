@@ -6,6 +6,8 @@ jest.mock('@/backend/client', () => ({ mobileApi: { circles: { mine: 'circles.mi
 jest.mock('@/theme/ThemeProvider', () => ({
   useAppTheme: () => ({
     colors: {
+      background: '#090909',
+      surface: '#171717',
       surfaceRaised: '#202020',
       border: '#353535',
       socialSoft: '#321D2B',
@@ -50,5 +52,14 @@ describe('Discover circles entry', () => {
     expect(icons).toHaveLength(1)
     expect(icons[0].props.name).toBe('people')
     expect(icons[0].props.color).toBe('#EA91C9')
+  })
+
+  it('quietly renders the in-feed variant without the pink promo marker', () => {
+    const tree = DiscoverCirclesEntry({ variant: 'feed' })
+    const icons = findAll(tree, (node) => node.type === AppIcon)
+
+    expect(icons).toHaveLength(1)
+    expect(icons[0].props.name).toBe('people')
+    expect(icons[0].props.color).toBe('#B8B8B8')
   })
 })

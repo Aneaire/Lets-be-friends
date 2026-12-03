@@ -27,6 +27,7 @@ function MapPlaceholder() {
 export function ApproximateLocationMap({
   location,
   onChange,
+  onMoveEnd,
   radiusKm,
   tone = 'self',
   title = 'Approximate area preview',
@@ -37,6 +38,7 @@ export function ApproximateLocationMap({
 }: {
   location: Coordinates | null
   onChange?: (location: Coordinates) => void
+  onMoveEnd?: (center: Coordinates) => void
   radiusKm?: number
   tone?: MapTone
   title?: string
@@ -65,6 +67,7 @@ export function ApproximateLocationMap({
               interactive={interactive}
               pinnable={canPlacePin}
               onChange={onChange}
+              onMoveEnd={onMoveEnd}
               people={people}
               onSelectPerson={onSelectPerson}
             />

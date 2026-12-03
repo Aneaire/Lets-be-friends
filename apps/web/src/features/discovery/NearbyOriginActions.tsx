@@ -1,7 +1,7 @@
 import { LocateFixed, MapPin } from 'lucide-react'
 import { Button } from '../../design-system/atoms/Button'
 
-export type NearbyOriginMode = 'device' | 'saved' | 'custom' | null
+export type NearbyOriginMode = 'device' | 'saved' | 'custom' | 'map' | null
 
 export function NearbyOriginActions({
   originMode,

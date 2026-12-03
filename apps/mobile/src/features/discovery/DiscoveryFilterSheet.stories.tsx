@@ -74,6 +74,17 @@ export const ToggleCategoryAndStrength: Story = {
   },
 }
 
+export const BookableToggle: Story = {
+  render: () => <FilterSheetStory initialFilters={{ ...defaultDiscoveryFilters, bookableOnly: false }} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const toggle = canvas.getByRole('switch', { name: 'Bookable only' })
+    await expect(toggle).toHaveAttribute('aria-checked', 'false')
+    await userEvent.click(toggle)
+    await expect(toggle).toHaveAttribute('aria-checked', 'true')
+  },
+}
+
 export const ResetFilters: Story = {
   render: () => <FilterSheetStory />,
   play: async ({ canvasElement }) => {

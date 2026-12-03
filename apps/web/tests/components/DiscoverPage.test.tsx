@@ -160,6 +160,23 @@ describe('Explore destinations', () => {
     expect(screen.getByRole('link', { name: 'People' }).getAttribute('aria-current')).toBe('page')
   })
 
+  it('suggests matching categories in the search field and filters by the chosen one', () => {
+    directory.results = [
+      { ...baseResults[0], categories: ['Coffee and meals'] },
+      { ...baseResults[1], categories: ['Tech help'] },
+    ]
+    render(<DiscoverPage />)
+
+    const input = screen.getByLabelText('Search people') as HTMLInputElement
+    fireEvent.change(input, { target: { value: 'coffee' } })
+    fireEvent.click(screen.getByRole('option', { name: 'Coffee and meals, 1 person' }))
+
+    expect(input.value).toBe('')
+    expect(screen.getByText('Reviewed Companion')).toBeTruthy()
+    expect(screen.queryByText('New Companion')).toBeNull()
+    expect(screen.queryByRole('listbox')).toBeNull()
+  })
+
   it('loads the next page automatically when the sentinel scrolls into view', () => {
     directory.status = 'CanLoadMore'
     sentinel.inView = true
