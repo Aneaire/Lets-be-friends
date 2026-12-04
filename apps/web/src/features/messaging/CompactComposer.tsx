@@ -1,6 +1,7 @@
 import { LoaderCircle, Paperclip, Send } from 'lucide-react'
 import { useId, useRef, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { Textarea } from '../../design-system/atoms/Field'
+import { EmojiPickerButton } from '../emoji/EmojiPickerButton'
 
 export type CompactComposerVariant = 'standalone' | 'thread'
 
@@ -16,6 +17,7 @@ export type CompactComposerProps = {
   attachments?: ReactNode
   accept?: string
   attachDisabled?: boolean
+  showEmoji?: boolean
   submitLabel?: string
   onFilesSelected?: (files: File[]) => void
   onPasteFiles?: (files: File[]) => void
@@ -36,6 +38,7 @@ export function CompactComposer({
   attachments,
   accept = 'image/*,video/*,.pdf,.txt,.csv,.doc,.docx,.xls,.xlsx,.ppt,.pptx',
   attachDisabled = false,
+  showEmoji = false,
   submitLabel = 'Send',
   onFilesSelected,
   onPasteFiles,
@@ -44,6 +47,7 @@ export function CompactComposer({
   onSubmit,
 }: CompactComposerProps) {
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const fieldRef = useRef<HTMLTextAreaElement>(null)
   const composingRef = useRef(false)
   const hintId = useId()
   const showAttach = Boolean(onFilesSelected)
@@ -90,11 +94,47 @@ export function CompactComposer({
     </>
   )
 
+  const emojiButton = showEmoji ? (
+    <EmojiPickerButton
+      value={value}
+      onChange={onChange}
+      getField={() => fieldRef.current}
+      disabled={disabled || sending}
+    />
+  ) : null
+
+  const attachControl = showAttach ? (
+    <>
+      <input
+        ref={fileInputRef}
+        className="sr-only"
+        type="file"
+        multiple
+        accept={accept}
+        aria-label="Attach files"
+        disabled={disabled || sending || attachDisabled}
+        onChange={handleFilesSelected}
+      />
+      <button
+        type="button"
+        className="ds-compact-composer-attach"
+        onClick={() => fileInputRef.current?.click()}
+        disabled={disabled || sending || attachDisabled}
+        aria-label="Attach files"
+        title="Attach files"
+      >
+        <Paperclip size={18} aria-hidden="true" />
+      </button>
+    </>
+  ) : null
+
   if (variant === 'standalone') {
     return (
       <form className="ds-compact-composer" data-variant="standalone" onSubmit={handleSubmit}>
-        <div className="ds-compact-composer-controls">
+        <div className="ds-compact-composer-controls" data-attach={showEmoji ? 'true' : undefined}>
+          {showEmoji && <div className="ds-compact-composer-tools">{emojiButton}</div>}
           <Textarea
+            ref={fieldRef}
             className="ds-compact-composer-field"
             aria-label="Message"
             rows={1}
@@ -119,32 +159,15 @@ export function CompactComposer({
   return (
     <form className="ds-compact-composer" data-variant="thread" onSubmit={handleSubmit}>
       {attachments ? <div className="ds-compact-composer-tray" aria-label="Selected files">{attachments}</div> : null}
-      <div className="ds-compact-composer-controls" data-attach={showAttach ? 'true' : undefined}>
-        {showAttach && (
-          <>
-            <input
-              ref={fileInputRef}
-              className="sr-only"
-              type="file"
-              multiple
-              accept={accept}
-              aria-label="Attach files"
-              disabled={disabled || sending || attachDisabled}
-              onChange={handleFilesSelected}
-            />
-            <button
-              type="button"
-              className="ds-compact-composer-attach"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={disabled || sending || attachDisabled}
-              aria-label="Attach files"
-              title="Attach files"
-            >
-              <Paperclip size={18} aria-hidden="true" />
-            </button>
-          </>
+      <div className="ds-compact-composer-controls" data-attach={showAttach || showEmoji ? 'true' : undefined}>
+        {(showAttach || showEmoji) && (
+          <div className="ds-compact-composer-tools">
+            {attachControl}
+            {emojiButton}
+          </div>
         )}
         <Textarea
+          ref={fieldRef}
           className="ds-compact-composer-field"
           aria-label="Message"
           rows={1}

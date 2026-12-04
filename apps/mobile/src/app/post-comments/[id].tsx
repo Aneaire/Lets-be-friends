@@ -4,7 +4,7 @@ import { useMutation, usePaginatedQuery, useQuery } from 'convex/react'
 import { BlurTargetView } from 'expo-blur'
 import { router, useLocalSearchParams, type ErrorBoundaryProps } from 'expo-router'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { AccessibilityInfo, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native'
+import { AccessibilityInfo, FlatList, Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native'
 
 import { mobileApi, type CommentId, type PostId } from '@/backend/client'
 import { commentAnchorIndex, shouldLoadMoreForCommentAnchor } from '@/data/commentNotificationAnchor'
@@ -12,11 +12,14 @@ import { formatMessageTimestamp } from '@/data/messageViewModels'
 import { ActionButton } from '@/design-system/atoms/ActionButton'
 import { AppIcon } from '@/design-system/atoms/AppIcon'
 import { Avatar } from '@/design-system/atoms/Avatar'
+import { IconButton } from '@/design-system/atoms/IconButton'
 import { AppText } from '@/design-system/atoms/Typography'
 import { AppHeader } from '@/design-system/molecules/AppHeader'
 import { StateView } from '@/design-system/molecules/StateView'
 import { Screen, keyboardAvoidingBehavior } from '@/design-system/templates/Screen'
 import { ListRowsSkeleton } from '@/design-system/templates/PageSkeleton'
+import { EmojiPickerSheet } from '@/features/emoji/EmojiPickerSheet'
+import { insertEmojiAtSelection } from '@/features/emoji/insertEmoji'
 import { CommentBubble } from '@/features/social/CommentBubble'
 import { CommentActionsMenu } from '@/features/social/CommentActionsMenu'
 import { MentionBody } from '@/features/social/MentionBody'
@@ -55,6 +58,7 @@ function ReadyPostComments({ postId, commentId }: { postId: PostId; commentId?: 
   const [videoUrl, setVideoUrl] = useState<string | null>(null)
   const [body, setBody] = useState('')
   const [mentionCaret, setMentionCaret] = useState(0)
+  const [emojiOpen, setEmojiOpen] = useState(false)
   const mentionToken = activeMentionQuery(body, mentionCaret)
   const mentionSuggestions = useQuery(mobileApi.social.mentionLookup, mentionToken ? { query: mentionToken } : 'skip')
   const [busy, setBusy] = useState(false)
@@ -119,6 +123,17 @@ function ReadyPostComments({ postId, commentId }: { postId: PostId; commentId?: 
     setMentionCaret(before.length)
   }
 
+  function openEmoji() {
+    Keyboard.dismiss()
+    setEmojiOpen(true)
+  }
+
+  function insertCommentEmoji(emoji: string) {
+    const next = insertEmojiAtSelection(body, emoji, mentionCaret, mentionCaret)
+    setBody(next.value)
+    setMentionCaret(next.caret)
+  }
+
   async function submit() {
     const trimmed = body.trim()
     if (!trimmed || trimmed.length > 500 || busy) return
@@ -167,7 +182,10 @@ function ReadyPostComments({ postId, commentId }: { postId: PostId; commentId?: 
         </View>
       ) : null}
       <View style={styles.composerAction}>
-        <AppText variant="caption" color={body.length > 500 ? theme.colors.danger : theme.colors.textMuted}>{body.length}/500</AppText>
+        <View style={styles.composerMeta}>
+          <IconButton label="Add emoji" icon="happy-outline" tone="neutral" onPress={openEmoji} style={styles.emojiButton} />
+          <AppText variant="caption" color={body.length > 500 ? theme.colors.danger : theme.colors.textMuted}>{body.length}/500</AppText>
+        </View>
         <ActionButton label={busy ? 'Posting comment' : 'Post comment'} onPress={() => void submit()} disabled={busy || !body.trim() || body.length > 500} intent="social" />
       </View>
       {error ? <AppText accessibilityRole="alert" color={theme.colors.danger}>{error}</AppText> : null}
@@ -235,6 +253,11 @@ function ReadyPostComments({ postId, commentId }: { postId: PostId; commentId?: 
       </KeyboardAvoidingView>
       <PostImageViewer image={viewerImage} blurTarget={blurTarget} onClose={() => setViewerImage(null)} />
       <NativeVideoViewer url={videoUrl} onClose={() => setVideoUrl(null)} />
+      <EmojiPickerSheet
+        visible={emojiOpen}
+        onClose={() => setEmojiOpen(false)}
+        onSelect={insertCommentEmoji}
+      />
     </View>
   )
 }
@@ -252,6 +275,8 @@ function CommentThreadRow({ comment, threadPosition, isLastReply, highlighted, o
   const theme = useAppTheme()
   const [replying, setReplying] = useState(false)
   const [replyBody, setReplyBody] = useState('')
+  const [replySelection, setReplySelection] = useState(0)
+  const [replyEmojiOpen, setReplyEmojiOpen] = useState(false)
   const [pending, setPending] = useState<'like' | 'reply' | ''>('')
   const [error, setError] = useState('')
   const openProfile = () => router.push({ pathname: '/member-profile/[id]', params: { id: String(comment.authorId) } })
@@ -259,8 +284,20 @@ function CommentThreadRow({ comment, threadPosition, isLastReply, highlighted, o
 
   function startReply() {
     setReplyBody('')
+    setReplySelection(0)
     setError('')
     setReplying(true)
+  }
+
+  function openReplyEmoji() {
+    Keyboard.dismiss()
+    setReplyEmojiOpen(true)
+  }
+
+  function insertReplyEmoji(emoji: string) {
+    const next = insertEmojiAtSelection(replyBody, emoji, replySelection, replySelection)
+    setReplyBody(next.value)
+    setReplySelection(next.caret)
   }
 
   async function submitReply() {
@@ -293,96 +330,105 @@ function CommentThreadRow({ comment, threadPosition, isLastReply, highlighted, o
   }
 
   return (
-    <CommentBubble
-      author={comment.authorDisplayName}
-      imageUrl={comment.authorProfileImageUrl}
-      timestamp={formatMessageTimestamp(comment.createdAt)}
-      threadPosition={threadPosition}
-      isLastReply={isLastReply}
-      highlighted={highlighted}
-      replyContext={comment.parentCommentId && comment.replyToAuthorId ? (
-        <AppText variant="caption" color={theme.colors.textMuted}>
-          Replying to{' '}
-          <AppText
-            accessibilityRole="link"
-            onPress={() => openMemberProfile(String(comment.replyToAuthorId))}
-            variant="caption"
-            color={theme.colors.socialText}
-          >
-            {comment.replyToAuthorUsername ? `@${comment.replyToAuthorUsername}` : comment.replyToAuthorDisplayName ?? 'Member'}
+    <>
+      <CommentBubble
+        author={comment.authorDisplayName}
+        imageUrl={comment.authorProfileImageUrl}
+        timestamp={formatMessageTimestamp(comment.createdAt)}
+        threadPosition={threadPosition}
+        isLastReply={isLastReply}
+        highlighted={highlighted}
+        replyContext={comment.parentCommentId && comment.replyToAuthorId ? (
+          <AppText variant="caption" color={theme.colors.textMuted}>
+            Replying to{' '}
+            <AppText
+              accessibilityRole="link"
+              onPress={() => openMemberProfile(String(comment.replyToAuthorId))}
+              variant="caption"
+              color={theme.colors.socialText}
+            >
+              {comment.replyToAuthorUsername ? `@${comment.replyToAuthorUsername}` : comment.replyToAuthorDisplayName ?? 'Member'}
+            </AppText>
           </AppText>
-        </AppText>
-      ) : undefined}
-      avatarAction={(
-        <Pressable accessibilityRole="button" accessibilityLabel={profileLabel} onPress={openProfile} hitSlop={10} style={({ pressed }) => pressed && styles.pressed}>
-          <Avatar uri={comment.authorProfileImageUrl} name={comment.authorDisplayName} size={36} />
-        </Pressable>
-      )}
-      authorAction={(
-        <Pressable accessibilityRole="button" accessibilityLabel={profileLabel} onPress={openProfile} hitSlop={10} style={({ pressed }) => [styles.commentAuthor, pressed && styles.pressed]}>
-          <AppText variant="bodyStrong" numberOfLines={1}>{comment.authorDisplayName}</AppText>
-        </Pressable>
-      )}
-      action={(
-        <CommentActionsMenu
-          ownComment={comment.ownComment}
-          commentId={String(comment._id)}
-          body={comment.body}
-          onEdit={onEdit}
-          onDelete={onDelete}
-        />
-      )}
-    >
-      <MentionBody body={withoutLeadingReplyMention(comment.body, comment.replyToAuthorUsername)} mentions={comment.mentions} />
-      <View style={styles.commentInteractions} accessibilityLabel={`Interactions for ${comment.authorDisplayName}'s comment`}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Reply to ${comment.authorDisplayName}`}
-          accessibilityState={{ disabled: Boolean(pending), expanded: replying }}
-          disabled={Boolean(pending)}
-          onPress={startReply}
-          hitSlop={8}
-          style={({ pressed }) => [styles.commentInteraction, pressed && styles.pressed]}
-        >
-          <AppIcon name="chatbubble-outline" size={14} color={theme.colors.textMuted} />
-          <AppText variant="caption" color={theme.colors.textMuted}>Reply</AppText>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`${comment.liked ? 'Unlike' : 'Like'} ${comment.authorDisplayName}'s comment`}
-          accessibilityState={{ disabled: Boolean(pending), selected: comment.liked }}
-          disabled={Boolean(pending)}
-          onPress={() => void toggleLike()}
-          hitSlop={8}
-          style={({ pressed }) => [styles.commentInteraction, pressed && styles.pressed]}
-        >
-          <AppIcon name={comment.liked ? 'heart' : 'heart-outline'} size={14} color={comment.liked ? theme.colors.socialText : theme.colors.textMuted} />
-          <AppText variant="caption" color={comment.liked ? theme.colors.socialText : theme.colors.textMuted}>{comment.likeCount > 0 ? String(comment.likeCount) : 'Like'}</AppText>
-        </Pressable>
-      </View>
-      {replying ? (
-        <View style={styles.replyComposer}>
-          <TextInput
-            accessibilityLabel={`Reply to ${comment.authorDisplayName}`}
-            autoFocus
-            value={replyBody}
-            onChangeText={(value) => { setReplyBody(value); setError('') }}
-            placeholder="Write a reply"
-            placeholderTextColor={theme.colors.textMuted}
-            maxLength={501}
-            multiline
-            style={[styles.replyInput, theme.typography.body, { color: theme.colors.text, borderColor: replyBody.length > 500 ? theme.colors.danger : theme.colors.border, backgroundColor: theme.colors.surfaceRaised }]}
+        ) : undefined}
+        avatarAction={(
+          <Pressable accessibilityRole="button" accessibilityLabel={profileLabel} onPress={openProfile} hitSlop={10} style={({ pressed }) => pressed && styles.pressed}>
+            <Avatar uri={comment.authorProfileImageUrl} name={comment.authorDisplayName} size={36} />
+          </Pressable>
+        )}
+        authorAction={(
+          <Pressable accessibilityRole="button" accessibilityLabel={profileLabel} onPress={openProfile} hitSlop={10} style={({ pressed }) => [styles.commentAuthor, pressed && styles.pressed]}>
+            <AppText variant="bodyStrong" numberOfLines={1}>{comment.authorDisplayName}</AppText>
+          </Pressable>
+        )}
+        action={(
+          <CommentActionsMenu
+            ownComment={comment.ownComment}
+            commentId={String(comment._id)}
+            body={comment.body}
+            onEdit={onEdit}
+            onDelete={onDelete}
           />
-          <View style={styles.replyActions}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Cancel reply" disabled={pending === 'reply'} onPress={() => setReplying(false)} hitSlop={8}>
-              <AppText variant="caption" color={theme.colors.textMuted}>Cancel</AppText>
-            </Pressable>
-            <ActionButton label={pending === 'reply' ? 'Replying' : 'Reply'} onPress={() => void submitReply()} disabled={pending === 'reply' || !replyBody.trim() || replyBody.length > 500} intent="social" compact />
-          </View>
+        )}
+      >
+        <MentionBody body={withoutLeadingReplyMention(comment.body, comment.replyToAuthorUsername)} mentions={comment.mentions} />
+        <View style={styles.commentInteractions} accessibilityLabel={`Interactions for ${comment.authorDisplayName}'s comment`}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Reply to ${comment.authorDisplayName}`}
+            accessibilityState={{ disabled: Boolean(pending), expanded: replying }}
+            disabled={Boolean(pending)}
+            onPress={startReply}
+            hitSlop={8}
+            style={({ pressed }) => [styles.commentInteraction, pressed && styles.pressed]}
+          >
+            <AppIcon name="chatbubble-outline" size={14} color={theme.colors.textMuted} />
+            <AppText variant="caption" color={theme.colors.textMuted}>Reply</AppText>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${comment.liked ? 'Unlike' : 'Like'} ${comment.authorDisplayName}'s comment`}
+            accessibilityState={{ disabled: Boolean(pending), selected: comment.liked }}
+            disabled={Boolean(pending)}
+            onPress={() => void toggleLike()}
+            hitSlop={8}
+            style={({ pressed }) => [styles.commentInteraction, pressed && styles.pressed]}
+          >
+            <AppIcon name={comment.liked ? 'heart' : 'heart-outline'} size={14} color={comment.liked ? theme.colors.socialText : theme.colors.textMuted} />
+            <AppText variant="caption" color={comment.liked ? theme.colors.socialText : theme.colors.textMuted}>{comment.likeCount > 0 ? String(comment.likeCount) : 'Like'}</AppText>
+          </Pressable>
         </View>
-      ) : null}
-      {error ? <AppText accessibilityRole="alert" variant="caption" color={theme.colors.danger}>{error}</AppText> : null}
-    </CommentBubble>
+        {replying ? (
+          <View style={styles.replyComposer}>
+            <TextInput
+              accessibilityLabel={`Reply to ${comment.authorDisplayName}`}
+              autoFocus
+              value={replyBody}
+              onChangeText={(value) => { setReplyBody(value); setError('') }}
+              onSelectionChange={(event) => setReplySelection(event.nativeEvent.selection.start)}
+              placeholder="Write a reply"
+              placeholderTextColor={theme.colors.textMuted}
+              maxLength={501}
+              multiline
+              style={[styles.replyInput, theme.typography.body, { color: theme.colors.text, borderColor: replyBody.length > 500 ? theme.colors.danger : theme.colors.border, backgroundColor: theme.colors.surfaceRaised }]}
+            />
+            <View style={styles.replyActions}>
+              <IconButton label="Add emoji" icon="happy-outline" tone="neutral" onPress={openReplyEmoji} style={styles.replyEmojiButton} />
+              <Pressable accessibilityRole="button" accessibilityLabel="Cancel reply" disabled={pending === 'reply'} onPress={() => setReplying(false)} hitSlop={8}>
+                <AppText variant="caption" color={theme.colors.textMuted}>Cancel</AppText>
+              </Pressable>
+              <ActionButton label={pending === 'reply' ? 'Replying' : 'Reply'} onPress={() => void submitReply()} disabled={pending === 'reply' || !replyBody.trim() || replyBody.length > 500} intent="social" compact />
+            </View>
+          </View>
+        ) : null}
+        {error ? <AppText accessibilityRole="alert" variant="caption" color={theme.colors.danger}>{error}</AppText> : null}
+      </CommentBubble>
+      <EmojiPickerSheet
+        visible={replyEmojiOpen}
+        onClose={() => setReplyEmojiOpen(false)}
+        onSelect={insertReplyEmoji}
+      />
+    </>
   )
 }
 
@@ -452,11 +498,14 @@ const styles = StyleSheet.create({
   replyComposer: { gap: 6, paddingTop: 2, paddingBottom: 4 },
   replyInput: { minHeight: 54, maxHeight: 96, borderWidth: 1, borderRadius: 10, padding: 10, textAlignVertical: 'top' },
   replyActions: { minHeight: 36, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 14 },
+  replyEmojiButton: { width: 36, height: 36, marginRight: 'auto' },
   commentComposer: { gap: 8 },
   commentInput: { minHeight: 64, maxHeight: 112, borderWidth: 1, borderRadius: 12, padding: 12, textAlignVertical: 'top' },
   mentionMenu: { borderWidth: 1, borderRadius: 12, padding: 6, gap: 2, maxHeight: 160 },
   mentionOption: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, paddingHorizontal: 8, borderRadius: 8 },
   mentionOptionCopy: { flex: 1, gap: 1 },
   composerAction: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  composerMeta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  emojiButton: { width: 40, height: 40 },
   pressed: { opacity: 0.68 },
 })

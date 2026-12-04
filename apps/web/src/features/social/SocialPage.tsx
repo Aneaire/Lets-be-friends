@@ -273,6 +273,7 @@ export function SocialPage({ postId, commentId, compose }: { postId?: string; co
                 placeholder="What could feel easier or better together?"
                 ariaLabel="Create a post"
                 multiline
+                emoji
               />
               <div className="social-composer-toolbar">
                 <div className="social-upload-actions">
@@ -699,6 +700,7 @@ export function PostRow({
                   maxLength={500}
                   placeholder="Post your comment"
                   ariaLabel="Comment"
+                  emoji
                 />
                 <button disabled={commenting} className="btn btn-social btn-sm">{commenting ? 'Sending...' : 'Comment'}</button>
               </form>
@@ -819,6 +821,7 @@ export function PostRow({
                       maxLength={500}
                       placeholder="Post your comment"
                       ariaLabel="Comment"
+                      emoji
                     />
                     <button disabled={commenting} className="btn btn-social btn-sm">{commenting ? 'Sending...' : 'Comment'}</button>
                   </form>
@@ -1020,6 +1023,7 @@ export function CommentRow({
             maxLength={500}
             placeholder="Update your comment"
             ariaLabel="Edit comment"
+            emoji
           />
           <div className="social-comment-edit-actions">
             <button
@@ -1107,6 +1111,7 @@ export function CommentRow({
             placeholder="Write a reply"
             ariaLabel={`Reply to ${comment.authorDisplayName}`}
             autoFocus
+            emoji
           />
           <div className="social-comment-edit-actions">
             <button type="button" className="btn btn-ghost btn-sm" disabled={actionPending === 'reply'} onClick={() => setReplying(false)}>Cancel</button>

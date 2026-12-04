@@ -967,6 +967,7 @@ function ThreadView({ conversation, messages, paginationStatus, loadMore, body, 
               disabled={counter.overLimit}
               canSubmit={canSubmit && !counter.overLimit}
               preparing={picking}
+              showEmoji
               contextBanner={editing
                 ? <ComposerContextBanner mode="edit" title="Editing message" preview={composerContextPreview(editing)} onCancel={onCancelContext} />
                 : replyTo

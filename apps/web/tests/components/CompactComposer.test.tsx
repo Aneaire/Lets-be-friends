@@ -4,6 +4,14 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CompactComposer } from '../../src/features/messaging/CompactComposer'
 
+vi.mock('emoji-picker-react', () => ({
+  default: ({ onEmojiClick }: { onEmojiClick: (data: { emoji: string }, event: MouseEvent) => void }) => (
+    <button type="button" onClick={() => onEmojiClick({ emoji: '😀' }, new MouseEvent('click'))}>
+      Insert smile
+    </button>
+  ),
+}))
+
 afterEach(cleanup)
 
 function field(input: HTMLElement) {
@@ -229,5 +237,22 @@ describe('CompactComposer', () => {
     rerender(<CompactComposer {...props} attachDisabled />)
     expect(button(screen.getByRole('button', { name: 'Attach files' })).disabled).toBe(true)
     expect(input.disabled).toBe(true)
+  })
+
+  it('renders the emoji trigger only when asked and never submits the form', async () => {
+    const onSubmit = vi.fn()
+    const { rerender, container } = render(
+      <CompactComposer value="Hello" canSubmit onChange={() => undefined} onSubmit={onSubmit} />,
+    )
+    expect(screen.queryByRole('button', { name: 'Add emoji' })).toBeNull()
+
+    rerender(<CompactComposer value="Hello" canSubmit showEmoji onChange={() => undefined} onSubmit={onSubmit} />)
+    const trigger = button(screen.getByRole('button', { name: 'Add emoji' }))
+    expect(trigger.type).toBe('button')
+    expect(container.querySelector('.ds-compact-composer-tools')).toBeTruthy()
+
+    fireEvent.click(trigger)
+    expect(await screen.findByRole('button', { name: 'Insert smile' })).toBeTruthy()
+    expect(onSubmit).not.toHaveBeenCalled()
   })
 })

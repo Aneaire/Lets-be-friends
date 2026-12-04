@@ -11,6 +11,9 @@ import { Avatar } from '@/design-system/atoms/Avatar'
 import { TextField } from '@/design-system/atoms/Field'
 import { AppText } from '@/design-system/atoms/Typography'
 import { InlineNotice } from '@/design-system/molecules/FeedbackState'
+import { EmojiPickerSheet } from '@/features/emoji/EmojiPickerSheet'
+import { EmojiTrigger } from '@/features/emoji/EmojiTrigger'
+import { useEmojiInsertion } from '@/features/emoji/useEmojiInsertion'
 import { CommentBubble } from '@/features/social/CommentBubble'
 import { MentionBody } from '@/features/social/MentionBody'
 import { NotificationTargetAnchor } from '@/features/notifications/NotificationTargetAnchor'
@@ -57,6 +60,7 @@ export function CircleComments({ postId, canWrite, canModerate, focusCommentId, 
   const [body, setBody] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const emoji = useEmojiInsertion()
   const threaded = useMemo(() => arrangeCommentThreads((comments ?? []) as CircleComment[]), [comments])
 
   async function submit() {
@@ -103,7 +107,19 @@ export function CircleComments({ postId, canWrite, canModerate, focusCommentId, 
       )}
       {canWrite ? (
         <View style={styles.composer}>
-          <TextField style={styles.flex} value={body} maxLength={500} placeholder="Write a comment" onChangeText={(value) => { setBody(value); setError('') }} />
+          <EmojiTrigger onPress={emoji.open} disabled={busy} />
+          <TextField
+            style={styles.flex}
+            value={body}
+            maxLength={500}
+            placeholder="Write a comment"
+            onChangeText={(value) => {
+              emoji.setCaret(value.length)
+              setBody(value)
+              setError('')
+            }}
+            onSelectionChange={emoji.onSelectionChange}
+          />
           <ActionButton compact label={busy ? 'Posting' : 'Comment'} intent="social" loading={busy} disabled={!body.trim() || body.length > 500} onPress={() => void submit()} />
         </View>
       ) : null}
@@ -112,6 +128,11 @@ export function CircleComments({ postId, canWrite, canModerate, focusCommentId, 
           {error}
         </InlineNotice>
       ) : null}
+      <EmojiPickerSheet
+        visible={emoji.visible}
+        onClose={emoji.close}
+        onSelect={(selected) => setBody(emoji.insert(body, selected).value)}
+      />
     </View>
   )
 }
@@ -130,6 +151,7 @@ function CircleCommentRow({ comment, threadPosition, isLastReply, canWrite, canM
   const theme = useAppTheme()
   const [replying, setReplying] = useState(false)
   const [replyBody, setReplyBody] = useState('')
+  const replyEmoji = useEmojiInsertion()
   const [confirmingRemove, setConfirmingRemove] = useState(false)
   const [pending, setPending] = useState<'like' | 'reply' | 'moderate' | ''>('')
   const [error, setError] = useState('')
@@ -274,13 +296,34 @@ function CircleCommentRow({ comment, threadPosition, isLastReply, canWrite, canM
         </View>
         {replying && canWrite ? (
           <View style={styles.replyComposer}>
-            <TextField accessibilityLabel={`Reply to ${comment.authorDisplayName}`} value={replyBody} maxLength={500} multiline placeholder="Write a reply" onChangeText={(value) => { setReplyBody(value); setError('') }} />
+            <View style={styles.replyFieldRow}>
+              <TextField
+                accessibilityLabel={`Reply to ${comment.authorDisplayName}`}
+                value={replyBody}
+                maxLength={500}
+                multiline
+                placeholder="Write a reply"
+                onChangeText={(value) => {
+                  replyEmoji.setCaret(value.length)
+                  setReplyBody(value)
+                  setError('')
+                }}
+                onSelectionChange={replyEmoji.onSelectionChange}
+                style={styles.flex}
+              />
+              <EmojiTrigger onPress={replyEmoji.open} disabled={pending === 'reply'} />
+            </View>
             <View style={styles.replyActions}>
               <Pressable accessibilityRole="button" accessibilityLabel="Cancel reply" disabled={pending === 'reply'} onPress={() => setReplying(false)} hitSlop={8}>
                 <AppText variant="caption" color={theme.colors.textMuted}>Cancel</AppText>
               </Pressable>
               <ActionButton label={pending === 'reply' ? 'Replying' : 'Reply'} onPress={() => void submitReply()} disabled={pending === 'reply' || !replyBody.trim() || replyBody.length > 500} loading={pending === 'reply'} intent="social" compact />
             </View>
+            <EmojiPickerSheet
+              visible={replyEmoji.visible}
+              onClose={replyEmoji.close}
+              onSelect={(selected) => setReplyBody(replyEmoji.insert(replyBody, selected).value)}
+            />
           </View>
         ) : null}
         {error ? <AppText accessibilityRole="alert" variant="caption" color={theme.colors.danger}>{error}</AppText> : null}
@@ -296,6 +339,7 @@ const styles = StyleSheet.create({
   interactions: { minHeight: 32, flexDirection: 'row', alignItems: 'center', gap: 2, marginTop: 2 },
   interaction: { minWidth: 32, minHeight: 32, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 6, justifyContent: 'center' },
   replyComposer: { gap: 6, paddingTop: 2, paddingBottom: 4 },
+  replyFieldRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
   replyActions: { minHeight: 36, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 14 },
   confirmRow: { gap: 6, maxWidth: 280 },
   confirmActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

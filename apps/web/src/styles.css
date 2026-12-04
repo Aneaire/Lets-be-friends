@@ -3213,6 +3213,64 @@ body {
 .ds-action-menu-item[data-tone="social"] { color: var(--accent-social); }
 .ds-action-menu-item[data-tone="danger"] { color: var(--danger); }
 
+/* Emoji picker: a neutral tool beside a field, never a social call to action.
+   The panel hands the library its own custom properties so its chrome follows
+   the black and white theme instead of the library defaults. */
+.ds-emoji-picker-root { position: relative; display: inline-flex; flex: 0 0 auto; }
+/* Fixed and portaled to the body, positioned by the component so no
+   conversation pane, dialog, or comment column can clip it. It sits above the
+   dialog backdrop (z-index 100) because review dialogs host this trigger. */
+.ds-emoji-picker-panel {
+  position: fixed;
+  z-index: 130;
+  width: min(20rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 1rem);
+  overflow: auto;
+  padding: 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-popover-subtle);
+  --epr-bg-color: var(--surface);
+  --epr-text-color: var(--text);
+  --epr-hover-bg-color: var(--surface-sunk);
+  --epr-focus-bg-color: var(--surface-sunk);
+  --epr-highlight-color: var(--text);
+  --epr-picker-border-color: var(--border);
+  --epr-search-input-bg-color: var(--surface-sunk);
+  --epr-search-input-bg-color-active: var(--surface-sunk);
+  --epr-search-input-text-color: var(--text);
+  --epr-search-input-placeholder-color: var(--text-muted);
+  --epr-search-border-color: var(--border);
+  --epr-search-border-color-active: var(--text);
+  --epr-category-icon-active-color: var(--text);
+  --epr-category-icon-inactive-color: var(--text-muted);
+  --epr-category-label-bg-color: var(--surface);
+  --epr-category-label-text-color: var(--text-muted);
+  --epr-preview-border-color: var(--border);
+  --epr-preview-text-color: var(--text-muted);
+  --epr-skin-tone-outer-border-color: var(--border);
+  --epr-skin-tone-inner-border-color: var(--surface);
+}
+.ds-emoji-picker-panel .epr-main {
+  --epr-highlight-color: var(--text);
+  --epr-search-border-color-active: var(--text);
+  --epr-search-input-bg-color-active: var(--surface-sunk);
+}
+.ds-emoji-picker-loading {
+  margin: 0;
+  padding: 2rem 0.75rem;
+  color: var(--text-muted);
+  font-size: 0.9375rem;
+  text-align: center;
+}
+.ds-compact-composer-tools { display: flex; align-items: flex-end; gap: 0.25rem; }
+.social-emoji-field { display: flex; align-items: flex-start; gap: 0.35rem; min-width: 0; }
+.social-emoji-field > .social-mention-wrap { flex: 1; min-width: 0; }
+.social-emoji-field > .field { flex: 1; min-width: 0; }
+.review-editor-note-row { display: flex; align-items: flex-start; gap: 0.35rem; }
+.review-editor-note-row > .review-editor-note-field { flex: 1; min-width: 0; }
+
 .sr-only {
   position: absolute;
   width: 1px;

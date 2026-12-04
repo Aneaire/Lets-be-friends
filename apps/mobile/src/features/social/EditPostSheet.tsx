@@ -7,6 +7,9 @@ import {
   BottomSheet,
   BottomSheetPresentation,
 } from '@/design-system/molecules/BottomSheet'
+import { EmojiPickerSheet } from '@/features/emoji/EmojiPickerSheet'
+import { EmojiTrigger } from '@/features/emoji/EmojiTrigger'
+import { useEmojiInsertion, type EmojiInsertionController } from '@/features/emoji/useEmojiInsertion'
 import { useAppTheme } from '@/theme/ThemeProvider'
 import { density } from '@/theme/tokens'
 
@@ -25,21 +28,30 @@ export type EditPostSheetProps = EditPostSheetContentProps & {
 
 export type EditPostSheetPresentationProps = EditPostSheetContentProps
 
-function EditPostBody({ body, onBodyChange }: Pick<EditPostSheetContentProps, 'body' | 'onBodyChange'>) {
+function EditPostBody({ body, onBodyChange, emoji }: Pick<EditPostSheetContentProps, 'body' | 'onBodyChange'> & {
+  emoji: EmojiInsertionController
+}) {
   const theme = useAppTheme()
   const tooLong = body.length > 1_000
 
   return (
     <View style={styles.body}>
-      <TextField
-        accessibilityLabel="Post text"
-        value={body}
-        onChangeText={onBodyChange}
-        multiline
-        maxLength={1_001}
-        invalid={tooLong}
-        style={styles.editor}
-      />
+      <View style={styles.fieldRow}>
+        <TextField
+          accessibilityLabel="Post text"
+          value={body}
+          onChangeText={(value) => {
+            emoji.setCaret(value.length)
+            onBodyChange(value)
+          }}
+          onSelectionChange={emoji.onSelectionChange}
+          multiline
+          maxLength={1_001}
+          invalid={tooLong}
+          style={[styles.editor, styles.fieldFlex]}
+        />
+        <EmojiTrigger onPress={emoji.open} />
+      </View>
       <AppText
         accessibilityRole={tooLong ? 'alert' : undefined}
         variant="caption"
@@ -81,24 +93,33 @@ export function EditPostSheetPresentation({
   onSave,
   onClose,
 }: EditPostSheetPresentationProps) {
+  const emoji = useEmojiInsertion()
+
   return (
-    <BottomSheetPresentation
-      title="Edit post"
-      closeLabel="Close editor"
-      busy={busy}
-      onClose={onClose}
-      footer={(
-        <EditPostActions
-          body={body}
-          busy={busy}
-          allowEmpty={allowEmpty}
-          onSave={onSave}
-          onClose={onClose}
-        />
-      )}
-    >
-      <EditPostBody body={body} onBodyChange={onBodyChange} />
-    </BottomSheetPresentation>
+    <>
+      <BottomSheetPresentation
+        title="Edit post"
+        closeLabel="Close editor"
+        busy={busy}
+        onClose={onClose}
+        footer={(
+          <EditPostActions
+            body={body}
+            busy={busy}
+            allowEmpty={allowEmpty}
+            onSave={onSave}
+            onClose={onClose}
+          />
+        )}
+      >
+        <EditPostBody body={body} onBodyChange={onBodyChange} emoji={emoji} />
+      </BottomSheetPresentation>
+      <EmojiPickerSheet
+        visible={emoji.visible}
+        onClose={emoji.close}
+        onSelect={(selected) => onBodyChange(emoji.insert(body, selected).value)}
+      />
+    </>
   )
 }
 
@@ -111,25 +132,34 @@ export function EditPostSheet({
   onSave,
   onClose,
 }: EditPostSheetProps) {
+  const emoji = useEmojiInsertion()
+
   return (
-    <BottomSheet
-      visible={visible}
-      title="Edit post"
-      closeLabel="Close editor"
-      busy={busy}
-      onClose={onClose}
-      footer={(
-        <EditPostActions
-          body={body}
-          busy={busy}
-          allowEmpty={allowEmpty}
-          onSave={onSave}
-          onClose={onClose}
-        />
-      )}
-    >
-      <EditPostBody body={body} onBodyChange={onBodyChange} />
-    </BottomSheet>
+    <>
+      <BottomSheet
+        visible={visible}
+        title="Edit post"
+        closeLabel="Close editor"
+        busy={busy}
+        onClose={onClose}
+        footer={(
+          <EditPostActions
+            body={body}
+            busy={busy}
+            allowEmpty={allowEmpty}
+            onSave={onSave}
+            onClose={onClose}
+          />
+        )}
+      >
+        <EditPostBody body={body} onBodyChange={onBodyChange} emoji={emoji} />
+      </BottomSheet>
+      <EmojiPickerSheet
+        visible={emoji.visible}
+        onClose={emoji.close}
+        onSelect={(selected) => onBodyChange(emoji.insert(body, selected).value)}
+      />
+    </>
   )
 }
 
@@ -139,6 +169,15 @@ const styles = StyleSheet.create({
   },
   editor: {
     minHeight: 150,
+  },
+  fieldRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 6,
+  },
+  fieldFlex: {
+    flex: 1,
+    minWidth: 0,
   },
   actions: {
     gap: density.cardGap,

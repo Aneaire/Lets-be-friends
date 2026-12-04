@@ -3,6 +3,7 @@ import { useQuery } from 'convex/react'
 import { User } from 'lucide-react'
 import { activeMentionQuery } from '@lets-be-friends/shared'
 import { api } from '../../../convex/_generated/api'
+import { EmojiPickerButton } from '../emoji/EmojiPickerButton'
 
 export function MentionField({
   value,
@@ -14,6 +15,7 @@ export function MentionField({
   multiline = false,
   className,
   autoFocus = false,
+  emoji = false,
 }: {
   value: string
   onChange: (value: string) => void
@@ -24,10 +26,12 @@ export function MentionField({
   multiline?: boolean
   className?: string
   autoFocus?: boolean
+  emoji?: boolean
 }) {
   const [caret, setCaret] = useState(value.length)
   const [open, setOpen] = useState(false)
   const openRef = useRef(false)
+  const fieldRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null)
   const activeToken = activeMentionQuery(value, caret)
   const suggestions = useQuery(api.social.mentionLookup, activeToken ? { query: activeToken } : 'skip')
 
@@ -75,12 +79,12 @@ export function MentionField({
     },
   }
 
-  return (
+  const field = (
     <div className="social-mention-wrap">
       {multiline ? (
-        <textarea {...shared} className={className} />
+        <textarea {...shared} ref={(node) => { fieldRef.current = node }} className={className} />
       ) : (
-        <input {...shared} className={className} />
+        <input {...shared} ref={(node) => { fieldRef.current = node }} className={className} />
       )}
       {open && suggestions && suggestions.length > 0 && (
         <div className="social-mention-menu" role="listbox" aria-label="Mention suggestions">
@@ -101,6 +105,25 @@ export function MentionField({
           ))}
         </div>
       )}
+    </div>
+  )
+
+  if (!emoji) return field
+
+  return (
+    <div className="social-emoji-field">
+      {field}
+      <EmojiPickerButton
+        value={value}
+        onChange={onChange}
+        getField={() => fieldRef.current}
+        onInserted={(nextCaret) => {
+          // An emoji breaks any active mention token, so the menu closes.
+          setCaret(nextCaret)
+          openRef.current = false
+          setOpen(false)
+        }}
+      />
     </div>
   )
 }

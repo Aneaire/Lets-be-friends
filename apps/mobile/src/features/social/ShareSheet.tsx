@@ -5,6 +5,9 @@ import { ActionButton } from '@/design-system/atoms/ActionButton'
 import { TextField } from '@/design-system/atoms/Field'
 import { AppText } from '@/design-system/atoms/Typography'
 import { BottomSheet } from '@/design-system/molecules/BottomSheet'
+import { EmojiPickerSheet } from '@/features/emoji/EmojiPickerSheet'
+import { EmojiTrigger } from '@/features/emoji/EmojiTrigger'
+import { useEmojiInsertion } from '@/features/emoji/useEmojiInsertion'
 import { useAppTheme } from '@/theme/ThemeProvider'
 import { density } from '@/theme/tokens'
 
@@ -29,6 +32,7 @@ export function ShareSheet({
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState<'share' | 'link' | ''>('')
   const [error, setError] = useState('')
+  const emoji = useEmojiInsertion()
 
   useEffect(() => {
     if (!visible) {
@@ -66,35 +70,51 @@ export function ShareSheet({
   }
 
   return (
-    <BottomSheet
-      visible={visible}
-      title={title}
-      closeLabel="Close share options"
-      busy={Boolean(busy)}
-      onClose={onClose}
-      footer={(
-        <View style={styles.actions}>
-          <ActionButton label={busy === 'share' ? 'Sharing' : 'Share to feed'} intent="social" disabled={Boolean(busy)} onPress={() => void shareToFeed()} />
-          <ActionButton label="Share link" intent="neutral" secondary disabled={Boolean(busy)} onPress={() => void shareLink()} />
+    <>
+      <BottomSheet
+        visible={visible}
+        title={title}
+        closeLabel="Close share options"
+        busy={Boolean(busy)}
+        onClose={onClose}
+        footer={(
+          <View style={styles.actions}>
+            <ActionButton label={busy === 'share' ? 'Sharing' : 'Share to feed'} intent="social" disabled={Boolean(busy)} onPress={() => void shareToFeed()} />
+            <ActionButton label="Share link" intent="neutral" secondary disabled={Boolean(busy)} onPress={() => void shareLink()} />
+          </View>
+        )}
+      >
+        <View style={styles.body}>
+          <View style={[styles.preview, { borderColor: theme.colors.border, backgroundColor: theme.colors.surface }]}>
+            <AppText variant="label" color={theme.colors.textMuted}>{previewLabel}</AppText>
+            {previewBody ? <AppText numberOfLines={4}>{previewBody}</AppText> : null}
+          </View>
+          <View style={styles.fieldRow}>
+            <TextField
+              accessibilityLabel="Add a note to your share"
+              value={note}
+              onChangeText={(value) => {
+                emoji.setCaret(value.length)
+                setNote(value)
+                setError('')
+              }}
+              onSelectionChange={emoji.onSelectionChange}
+              multiline
+              maxLength={500}
+              placeholder="Why is this worth sharing?"
+              style={styles.fieldFlex}
+            />
+            <EmojiTrigger onPress={emoji.open} disabled={Boolean(busy)} />
+          </View>
+          {error ? <AppText accessibilityRole="alert" color={theme.colors.danger}>{error}</AppText> : null}
         </View>
-      )}
-    >
-      <View style={styles.body}>
-        <View style={[styles.preview, { borderColor: theme.colors.border, backgroundColor: theme.colors.surface }]}>
-          <AppText variant="label" color={theme.colors.textMuted}>{previewLabel}</AppText>
-          {previewBody ? <AppText numberOfLines={4}>{previewBody}</AppText> : null}
-        </View>
-        <TextField
-          accessibilityLabel="Add a note to your share"
-          value={note}
-          onChangeText={(value) => { setNote(value); setError('') }}
-          multiline
-          maxLength={500}
-          placeholder="Why is this worth sharing?"
-        />
-        {error ? <AppText accessibilityRole="alert" color={theme.colors.danger}>{error}</AppText> : null}
-      </View>
-    </BottomSheet>
+      </BottomSheet>
+      <EmojiPickerSheet
+        visible={emoji.visible}
+        onClose={emoji.close}
+        onSelect={(selected) => setNote(emoji.insert(note, selected).value)}
+      />
+    </>
   )
 }
 
@@ -106,5 +126,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderRadius: 12,
   },
+  fieldRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
+  fieldFlex: { flex: 1, minWidth: 0 },
   actions: { gap: density.cardGap },
 })

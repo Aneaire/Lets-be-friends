@@ -4,6 +4,18 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+vi.mock('emoji-picker-react', () => ({
+  default: ({
+    onEmojiClick,
+  }: {
+    onEmojiClick: (emojiData: { emoji: string }, event: MouseEvent) => void
+  }) => (
+    <button type="button" onClick={() => onEmojiClick({ emoji: '😀' }, new MouseEvent('click'))}>
+      Insert smile
+    </button>
+  ),
+}))
+
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ children, to, search, ...props }: { children: ReactNode; to: string; search?: Record<string, unknown>; 'aria-label'?: string }) => (
     <a href={to} data-search={search ? JSON.stringify(search) : undefined} {...props}>{children}</a>
@@ -365,6 +377,35 @@ describe('ProfileContentPanel', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Delete post' }))
     fireEvent.click(screen.getByRole('button', { name: 'Delete post' }))
     await waitFor(() => expect(onDeletePost).toHaveBeenCalledWith(ownPost[0]))
+  })
+
+  it('inserts an emoji into the edit post body and saves the updated body', async () => {
+    const onEditPost = vi.fn().mockResolvedValue(true)
+    const ownPost = [{ ...posts[0], authorId: 'member-1', ownPost: true }]
+    render(
+      <ProfileContentPanel
+        ownerName="Mara"
+        posts={ownPost}
+        reviews={[]}
+        onLikePost={vi.fn().mockResolvedValue(true)}
+        onEditPost={onEditPost}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Post options' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Edit post' }))
+
+    const editor = screen.getByRole('textbox', { name: 'Edit post' }) as HTMLTextAreaElement
+    fireEvent.change(editor, { target: { value: 'A quieter session' } })
+    editor.focus()
+    editor.setSelectionRange(9, 9)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add emoji' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Insert smile' }))
+
+    expect(editor.value).toBe('A quieter😀 session')
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(onEditPost).toHaveBeenCalledWith(ownPost[0], 'A quieter😀 session'))
   })
 
   it('renders and records poll votes on profile posts', async () => {

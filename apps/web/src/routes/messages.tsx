@@ -994,6 +994,7 @@ function MessageComposer({
         sending={sending}
         preparing={hasPending}
         submitLabel={editingMessage ? 'Save changes' : 'Send'}
+        showEmoji
         attachments={attachments.length > 0 ? attachments.map((attachment) => (
           <AttachmentMetaRow
             key={attachment.id}

@@ -3,6 +3,18 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 
+vi.mock('emoji-picker-react', () => ({
+  default: ({
+    onEmojiClick,
+  }: {
+    onEmojiClick: (emojiData: { emoji: string }, event: MouseEvent) => void
+  }) => (
+    <button type="button" onClick={() => onEmojiClick({ emoji: '😀' }, new MouseEvent('click'))}>
+      Insert smile
+    </button>
+  ),
+}))
+
 vi.mock('convex/react', () => ({
   useQuery: () => undefined,
   useMutation: () => vi.fn(),
@@ -96,6 +108,36 @@ describe('ProfilePhotoComposerDialog', () => {
     await vi.waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
     expect(onSave.mock.calls[0][0]).toMatchObject({ caption: '', shareToFeed: false })
     expect(onClose).toHaveBeenCalled()
+  })
+
+  it('adds an emoji to the feed caption and posts the updated caption', async () => {
+    const { onSave } = renderDialog()
+
+    choosePhoto(photoFile())
+    const caption = screen.getByLabelText('Profile picture caption') as HTMLTextAreaElement
+    fireEvent.change(caption, { target: { value: 'Fresh start' } })
+    caption.focus()
+    caption.setSelectionRange(5, 5)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add emoji' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Insert smile' }))
+
+    expect(caption.value).toBe('Fresh😀 start')
+    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    await vi.waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
+    expect(onSave.mock.calls[0][0]).toMatchObject({ caption: 'Fresh😀 start', shareToFeed: true })
+  })
+
+  it('shows the caption emoji trigger only when sharing to the feed', () => {
+    renderDialog()
+
+    expect(screen.getByRole('button', { name: 'Add emoji' })).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Private' }))
+    expect(screen.queryByRole('button', { name: 'Add emoji' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Public' }))
+    expect(screen.getByRole('button', { name: 'Add emoji' })).toBeTruthy()
   })
 
   it('rejects files that are not images', () => {

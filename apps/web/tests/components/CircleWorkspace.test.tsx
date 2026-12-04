@@ -1,8 +1,20 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('emoji-picker-react', () => ({
+  default: ({
+    onEmojiClick,
+  }: {
+    onEmojiClick: (emojiData: { emoji: string }, event: MouseEvent) => void
+  }) => (
+    <button type="button" onClick={() => onEmojiClick({ emoji: '😀' }, new MouseEvent('click'))}>
+      Insert smile
+    </button>
+  ),
+}))
 
 const mocks = vi.hoisted(() => ({ query: vi.fn(), mutation: vi.fn(), paginated: vi.fn(), requestJoin: vi.fn() }))
 
@@ -651,6 +663,83 @@ describe('Circle workspace', () => {
     } finally {
       URL.createObjectURL = originalCreateObjectURL
     }
+  })
+
+  it('inserts an emoji into the Circle post composer and posts the updated body', async () => {
+    const createPost = vi.fn().mockResolvedValue(undefined)
+    mocks.query.mockImplementation((fn) => {
+      if (fn === 'circles.detail') return { ...preview, membershipState: 'active', role: 'member', canRead: true, canWrite: true }
+      if (fn === 'social.mediaUploadUsage') return { used: 0, remaining: 5, limit: 5 }
+      if (fn === 'circleEvents.list') return []
+      return undefined
+    })
+    mocks.mutation.mockImplementation((fn) => fn === 'social.createPost' ? createPost : vi.fn())
+
+    render(<CircleWorkspacePage circleId="circle-1" />)
+    const body = screen.getByLabelText('Start a conversation') as HTMLTextAreaElement
+    fireEvent.change(body, { target: { value: 'Hello Circle' } })
+    body.focus()
+    body.setSelectionRange(5, 5)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add emoji' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Insert smile' }))
+
+    expect(body.value).toBe('Hello😀 Circle')
+    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+
+    await waitFor(() => expect(createPost).toHaveBeenCalledWith(expect.objectContaining({
+      body: 'Hello😀 Circle',
+      circleId: 'circle-1',
+    })))
+  })
+
+  it('inserts an emoji into a Circle comment and a reply', async () => {
+    const createComment = vi.fn().mockResolvedValue(undefined)
+    mocks.paginated.mockReturnValue({ results: [post], status: 'Exhausted', loadMore: vi.fn() })
+    mocks.query.mockImplementation((fn) => {
+      if (fn === 'circles.detail') return { ...preview, membershipState: 'active', role: 'member', canRead: true, canWrite: true }
+      if (fn === 'social.commentsForPost') return [{
+        _id: 'comment-1', postId: 'post-1', authorId: 'member-3', body: 'A reply', reportable: true, hidden: false,
+        createdAt: Date.now(), updatedAt: Date.now(), authorDisplayName: 'Sam', ownComment: false, likeCount: 0, liked: false,
+      }]
+      if (fn === 'circleEvents.list') return []
+      return undefined
+    })
+    mocks.mutation.mockImplementation((fn) => fn === 'social.createComment' ? createComment : vi.fn())
+
+    render(<CircleWorkspacePage circleId="circle-1" />)
+    fireEvent.click(screen.getByRole('button', { name: /Show 1 comment/ }))
+
+    const commentInput = screen.getByLabelText('Write a comment') as HTMLInputElement
+    fireEvent.change(commentInput, { target: { value: 'Great point' } })
+    commentInput.focus()
+    commentInput.setSelectionRange(5, 5)
+    fireEvent.click(within(commentInput.closest('form')!).getByRole('button', { name: 'Add emoji' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Insert smile' }))
+
+    expect(commentInput.value).toBe('Great😀 point')
+    fireEvent.click(screen.getByRole('button', { name: 'Comment' }))
+    await waitFor(() => expect(createComment).toHaveBeenCalledWith({
+      postId: 'post-1',
+      body: 'Great😀 point',
+      parentCommentId: undefined,
+    }))
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Reply' }).at(-1)!)
+    const replyInput = screen.getByLabelText('Write a reply') as HTMLInputElement
+    const replyForm = replyInput.closest('form')!
+    expect(within(replyForm).getByRole('button', { name: 'Add emoji' })).toBeTruthy()
+    replyInput.focus()
+    replyInput.setSelectionRange(0, 0)
+    fireEvent.click(await screen.findByRole('button', { name: 'Insert smile' }))
+
+    expect(replyInput.value).toBe('😀')
+    fireEvent.click(within(replyInput.closest('form')!).getByRole('button', { name: 'Reply' }))
+    await waitFor(() => expect(createComment).toHaveBeenCalledWith({
+      postId: 'post-1',
+      body: '😀',
+      parentCommentId: 'comment-1',
+    }))
   })
 
   it('shows the Pending tab only to leaders and decides queued posts', async () => {

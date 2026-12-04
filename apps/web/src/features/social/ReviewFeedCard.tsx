@@ -1,10 +1,11 @@
 import { Link } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useMutation, useQuery } from 'convex/react'
 import type { FunctionReturnType } from 'convex/server'
 import { api } from '../../../convex/_generated/api'
 import type { Id } from '../../../convex/_generated/dataModel'
 import { Avatar } from '../../design-system/atoms/Avatar'
+import { EmojiTextField } from '../emoji/EmojiTextField'
 import { PostActionBar } from './PostActionBar'
 import { PostCard } from './PostCard'
 import { ReviewContent } from './ReviewContent'
@@ -168,6 +169,7 @@ function ReviewLightbox({
 }) {
   const [commentDraft, setCommentDraft] = useState('')
   const [commentBusy, setCommentBusy] = useState(false)
+  const commentFieldRef = useRef<HTMLInputElement>(null)
   const [commentError, setCommentError] = useState('')
   const detailedReview = useQuery(api.reviews.requested, { reviewId: review._id as Id<'reviews'> }) as
     | { comments?: readonly ReviewLightboxComment[]; commentCount?: number }
@@ -263,14 +265,22 @@ function ReviewLightbox({
                   }
                 }}
               >
-                <input
-                  className="field"
+                <EmojiTextField
                   value={commentDraft}
-                  onChange={(event) => setCommentDraft(event.currentTarget.value)}
-                  placeholder="Write a comment"
-                  aria-label={`Comment on ${review.reviewerDisplayName}'s review`}
-                  maxLength={500}
-                />
+                  onChange={setCommentDraft}
+                  getField={() => commentFieldRef.current}
+                  disabled={commentBusy}
+                >
+                  <input
+                    ref={commentFieldRef}
+                    className="field"
+                    value={commentDraft}
+                    onChange={(event) => setCommentDraft(event.currentTarget.value)}
+                    placeholder="Write a comment"
+                    aria-label={`Comment on ${review.reviewerDisplayName}'s review`}
+                    maxLength={500}
+                  />
+                </EmojiTextField>
                 <button className="btn btn-social-quiet btn-sm" disabled={commentBusy}>Post</button>
               </form>
             )}
