@@ -1,8 +1,20 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('emoji-picker-react', () => ({
+  default: ({
+    onEmojiClick,
+  }: {
+    onEmojiClick: (emojiData: { emoji: string }, event: MouseEvent) => void
+  }) => (
+    <button type="button" onClick={() => onEmojiClick({ emoji: '😀' }, new MouseEvent('click'))}>
+      Insert smile
+    </button>
+  ),
+}))
 
 vi.mock('@tanstack/react-router', () => ({
   Link: ({
@@ -35,15 +47,25 @@ vi.mock('@tanstack/react-router', () => ({
   ),
 }))
 
+const convex = vi.hoisted(() => ({
+  query: vi.fn(),
+  mutation: vi.fn(),
+}))
+
 vi.mock('convex/react', () => ({
-  useQuery: () => undefined,
-  useMutation: () => (..._args: unknown[]) => Promise.resolve(undefined),
+  useQuery: (...args: unknown[]) => convex.query(...args),
+  useMutation: () => convex.mutation,
   usePaginatedQuery: () => ({ results: [], status: 'LoadingFirstPage', loadMore: () => undefined }),
 }))
 
 import { ReviewFeedCard } from '../../src/features/social/ReviewFeedCard'
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  convex.query.mockReset()
+  convex.mutation.mockReset()
+  convex.mutation.mockResolvedValue(undefined)
+})
 
 function buildReview() {
   return {
@@ -173,5 +195,28 @@ describe('ReviewFeedCard layout regression', () => {
     expect(screen.getByText('A thoughtful walk and an easy conversation.')).toBeTruthy()
     expect(screen.queryByText('First comment body')).toBeNull()
     expect(screen.queryByText('Second comment body')).toBeNull()
+  })
+
+  it('inserts an emoji at the comment caret and posts the updated comment', async () => {
+    convex.query.mockReturnValue({ comments: [], commentCount: 0 })
+    mountCard()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show 2 comments' }))
+    const input = screen.getByLabelText("Comment on Robin Lee's review") as HTMLInputElement
+
+    fireEvent.change(input, { target: { value: 'Nice review' } })
+    input.focus()
+    input.setSelectionRange(4, 4)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add emoji' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Insert smile' }))
+
+    expect(input.value).toBe('Nice😀 review')
+    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+
+    await waitFor(() => expect(convex.mutation).toHaveBeenCalledWith({
+      reviewId: 'review-1',
+      body: 'Nice😀 review',
+    }))
   })
 })

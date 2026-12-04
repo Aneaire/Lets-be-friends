@@ -6,6 +6,9 @@ import { TextField } from '@/design-system/atoms/Field'
 import { AppText } from '@/design-system/atoms/Typography'
 import { AppHeader } from '@/design-system/molecules/AppHeader'
 import { Screen } from '@/design-system/templates/Screen'
+import { EmojiPickerSheet } from '@/features/emoji/EmojiPickerSheet'
+import { EmojiTrigger } from '@/features/emoji/EmojiTrigger'
+import { useEmojiInsertion } from '@/features/emoji/useEmojiInsertion'
 import { ModalPostImageViewer } from '@/features/media/ModalPostImageViewer'
 import { useAppTheme } from '@/theme/ThemeProvider'
 import { density } from '@/theme/tokens'
@@ -51,6 +54,7 @@ export function SubmittedReviewPresentation({ review, busy, commentBusy, comment
   const [shareOpen, setShareOpen] = useState(false)
   const [viewerImage, setViewerImage] = useState<{ url: string; index: number; total: number } | null>(null)
   const blurTarget = useRef<View | null>(null)
+  const commentEmoji = useEmojiInsertion()
   const publiclyShareable = Boolean(review.companionProfileId)
 
   return (
@@ -91,10 +95,31 @@ export function SubmittedReviewPresentation({ review, busy, commentBusy, comment
               {comment.ownComment ? <ActionButton label="Delete" onPress={() => onDeleteComment(comment.id)} intent="neutral" secondary compact /> : null}
             </View>
           ))}
-          <TextField accessibilityLabel="Write a comment on your review" value={commentDraft} onChangeText={onCommentDraftChange} placeholder="Add a comment" multiline maxLength={501} editable={!commentBusy} />
+          <View style={styles.fieldRow}>
+            <TextField
+              accessibilityLabel="Write a comment on your review"
+              value={commentDraft}
+              onChangeText={(value) => {
+                commentEmoji.setCaret(value.length)
+                onCommentDraftChange(value)
+              }}
+              onSelectionChange={commentEmoji.onSelectionChange}
+              placeholder="Add a comment"
+              multiline
+              maxLength={501}
+              editable={!commentBusy}
+              style={styles.fieldFlex}
+            />
+            <EmojiTrigger onPress={commentEmoji.open} disabled={commentBusy} />
+          </View>
           <ActionButton label={commentBusy ? 'Posting comment' : 'Post comment'} onPress={onSubmitComment} intent="social" secondary loading={commentBusy} disabled={commentBusy || !commentDraft.trim()} />
         </View>
       </Screen>
+      <EmojiPickerSheet
+        visible={commentEmoji.visible}
+        onClose={commentEmoji.close}
+        onSelect={(selected) => onCommentDraftChange(commentEmoji.insert(commentDraft, selected).value)}
+      />
       {publiclyShareable ? <ShareSheet visible={shareOpen} title="Share review" previewLabel={`Review by ${review.reviewerDisplayName}`} previewBody={review.body} onShareToFeed={onShareToFeed} onShareLink={onShareLink} onClose={() => setShareOpen(false)} /> : null}
       <ModalPostImageViewer image={viewerImage} blurTarget={blurTarget} onClose={() => setViewerImage(null)} />
     </View>
@@ -107,4 +132,6 @@ const styles = StyleSheet.create({
   comments: { gap: density.cardGap },
   comment: { flexDirection: 'row', alignItems: 'flex-start', gap: density.cardGap },
   commentCopy: { flex: 1, gap: 2 },
+  fieldRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
+  fieldFlex: { flex: 1, minWidth: 0 },
 })

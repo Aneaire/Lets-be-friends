@@ -1,10 +1,11 @@
 import type { StoredMention } from '@lets-be-friends/shared'
 import { Link } from '@tanstack/react-router'
-import { forwardRef, Fragment, useState, type ReactNode } from 'react'
+import { forwardRef, Fragment, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { Avatar } from '../../design-system/atoms/Avatar'
 import { ConfirmationDialog } from '../../design-system/molecules/Dialog'
 import { describeConvexError } from '../../lib/convexErrors'
+import { EmojiTextField } from '../emoji/EmojiTextField'
 import { postMuteAnnouncement } from './notificationMutes'
 import { FeaturedComment, type FeaturedCommentView } from './FeaturedComment'
 import { MentionText } from './MentionText'
@@ -88,10 +89,17 @@ export const SocialPostCard = forwardRef<HTMLElement, SocialPostCardProps>(funct
   onOpenMedia,
 }, ref) {
   const [editing, setEditing] = useState(false)
+  const [editBody, setEditBody] = useState('')
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
   const [shareOpen, setShareOpen] = useState(false)
   const [actionPending, setActionPending] = useState('')
   const [actionError, setActionError] = useState('')
+  const editFieldRef = useRef<HTMLTextAreaElement>(null)
+
+  function startEditing() {
+    setEditBody(post.body ?? '')
+    setEditing(true)
+  }
 
   const authorAction = post.ownPost ? (
     <Link to="/profile" className="social-post-author-link">{post.authorDisplayName}</Link>
@@ -216,7 +224,7 @@ export const SocialPostCard = forwardRef<HTMLElement, SocialPostCardProps>(funct
             disabled={Boolean(actionPending)}
             notificationsMuted={notificationsMuted}
             onToggleNotifications={onToggleNotificationsMuted ? () => void toggleNotificationsFromOptions() : undefined}
-            onEdit={post.ownPost && onEdit ? () => setEditing((value) => !value) : undefined}
+            onEdit={post.ownPost && onEdit ? () => (editing ? setEditing(false) : startEditing()) : undefined}
             onDelete={post.ownPost && onDelete ? () => setDeleteConfirmOpen(true) : undefined}
             onReport={!post.ownPost && onReport ? reportFromOptions : undefined}
           />
@@ -237,13 +245,27 @@ export const SocialPostCard = forwardRef<HTMLElement, SocialPostCardProps>(funct
             onSubmit={(event) => {
               event.preventDefault()
               void runAction('edit', async () => {
-                const body = String(new FormData(event.currentTarget).get('body') ?? '')
-                await onEdit(body)
+                await onEdit(editBody)
                 setEditing(false)
               }, 'Post could not be updated.')
             }}
           >
-            <textarea name="body" className="field min-h-24" maxLength={1000} defaultValue={post.body} aria-label="Edit post" />
+            <EmojiTextField
+              value={editBody}
+              onChange={setEditBody}
+              getField={() => editFieldRef.current}
+              disabled={Boolean(actionPending)}
+            >
+              <textarea
+                ref={editFieldRef}
+                name="body"
+                className="field min-h-24"
+                maxLength={1000}
+                value={editBody}
+                onChange={(event) => setEditBody(event.currentTarget.value)}
+                aria-label="Edit post"
+              />
+            </EmojiTextField>
             <div className="flex gap-2 justify-end">
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(false)}>Cancel</button>
               <button disabled={Boolean(actionPending)} className="btn btn-social btn-sm">{actionPending === 'edit' ? 'Saving...' : 'Save'}</button>

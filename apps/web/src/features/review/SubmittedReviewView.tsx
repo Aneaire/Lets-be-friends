@@ -1,8 +1,9 @@
 import { Link } from '@tanstack/react-router'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Avatar } from '../../design-system/atoms/Avatar'
 import { describeConvexError } from '../../lib/convexErrors'
+import { EmojiTextField } from '../emoji/EmojiTextField'
 import { formatSocialTime } from '../social/formatSocialTime'
 import { PostActionBar } from '../social/PostActionBar'
 import { ReviewStars } from '../social/ReviewStars'
@@ -52,6 +53,7 @@ export function SubmittedReviewView({
   const [commentBusy, setCommentBusy] = useState(false)
   const [commentError, setCommentError] = useState('')
   const [imageIndex, setImageIndex] = useState(0)
+  const commentFieldRef = useRef<HTMLInputElement>(null)
 
   const images = review.imageUrls?.length
     ? review.imageUrls
@@ -201,15 +203,23 @@ export function SubmittedReviewView({
                   void submitComment()
                 }}
               >
-                <input
-                  className="field"
+                <EmojiTextField
                   value={commentDraft}
-                  onChange={(event) => setCommentDraft(event.currentTarget.value)}
-                  placeholder="Write a comment"
-                  aria-label="Write a comment on your review"
-                  maxLength={500}
+                  onChange={setCommentDraft}
+                  getField={() => commentFieldRef.current}
                   disabled={commentBusy}
-                />
+                >
+                  <input
+                    ref={commentFieldRef}
+                    className="field"
+                    value={commentDraft}
+                    onChange={(event) => setCommentDraft(event.currentTarget.value)}
+                    placeholder="Write a comment"
+                    aria-label="Write a comment on your review"
+                    maxLength={500}
+                    disabled={commentBusy}
+                  />
+                </EmojiTextField>
                 <button className="btn btn-social-quiet btn-sm" disabled={commentBusy || !commentDraft.trim()}>
                   {commentBusy ? 'Posting...' : 'Post'}
                 </button>

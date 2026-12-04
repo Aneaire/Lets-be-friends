@@ -2,6 +2,19 @@
 
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('emoji-picker-react', () => ({
+  default: ({
+    onEmojiClick,
+  }: {
+    onEmojiClick: (emojiData: { emoji: string }, event: MouseEvent) => void
+  }) => (
+    <button type="button" onClick={() => onEmojiClick({ emoji: '😀' }, new MouseEvent('click'))}>
+      Insert smile
+    </button>
+  ),
+}))
+
 import { ShareDialog } from '../../src/features/social/ShareDialog'
 
 afterEach(() => {
@@ -49,6 +62,23 @@ describe('ShareDialog', () => {
 
     await waitFor(() => expect(onShareToFeed).toHaveBeenCalledWith('Worth reading'))
     expect(onClose).toHaveBeenCalled()
+  })
+
+  it('inserts an emoji at the note caret and shares the updated note', async () => {
+    const { onShareToFeed } = mountShareDialog()
+    const note = screen.getByPlaceholderText('Why is this worth sharing?') as HTMLTextAreaElement
+
+    fireEvent.change(note, { target: { value: 'Worth reading' } })
+    note.focus()
+    note.setSelectionRange(5, 5)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add emoji' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Insert smile' }))
+
+    expect(note.value).toBe('Worth😀 reading')
+    fireEvent.click(screen.getByRole('button', { name: 'Share to feed' }))
+
+    await waitFor(() => expect(onShareToFeed).toHaveBeenCalledWith('Worth😀 reading'))
   })
 
   it('shows a recoverable error when sharing fails', async () => {

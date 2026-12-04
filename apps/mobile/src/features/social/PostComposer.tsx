@@ -5,6 +5,9 @@ import { AppIcon } from '@/design-system/atoms/AppIcon'
 import { Avatar } from '@/design-system/atoms/Avatar'
 import { TextField } from '@/design-system/atoms/Field'
 import { AppText } from '@/design-system/atoms/Typography'
+import { EmojiPickerSheet } from '@/features/emoji/EmojiPickerSheet'
+import { EmojiTrigger } from '@/features/emoji/EmojiTrigger'
+import { useEmojiInsertion } from '@/features/emoji/useEmojiInsertion'
 import { useAppTheme } from '@/theme/ThemeProvider'
 import { density } from '@/theme/tokens'
 
@@ -78,6 +81,7 @@ export function PostComposer({
   style,
 }: PostComposerProps) {
   const theme = useAppTheme()
+  const emoji = useEmojiInsertion()
   const tooLong = body.length > 1_000
   const remainingSelections = mediaPickerSelectionLimit({ selected: media.length, remaining: remainingUploads, limit: mediaLimit })
   const mediaDisabled = busy || pollOpen || remainingSelections <= 0
@@ -144,21 +148,28 @@ export function PostComposer({
               </AppText>
             </View>
           ) : null}
-          <TextField
-            accessibilityLabel="Create a text post"
-            value={body}
-            onChangeText={(value) => {
-              onBodyChange(value)
-              onCaretChange(value.length)
-            }}
-            onSelectionChange={(event) => onCaretChange(event.nativeEvent.selection.start)}
-            placeholder="Ask for help, share an idea, or start a conversation"
-            multiline
-            maxLength={1_001}
-            invalid={tooLong}
-            autoFocus
-            style={styles.input}
-          />
+          <View style={styles.fieldRow}>
+            <TextField
+              accessibilityLabel="Create a text post"
+              value={body}
+              onChangeText={(value) => {
+                emoji.setCaret(value.length)
+                onBodyChange(value)
+                onCaretChange(value.length)
+              }}
+              onSelectionChange={(event) => {
+                emoji.onSelectionChange(event)
+                onCaretChange(event.nativeEvent.selection.start)
+              }}
+              placeholder="Ask for help, share an idea, or start a conversation"
+              multiline
+              maxLength={1_001}
+              invalid={tooLong}
+              autoFocus
+              style={[styles.input, styles.fieldFlex]}
+            />
+            <EmojiTrigger onPress={emoji.open} disabled={busy} />
+          </View>
 
           {mentionSuggestions.length > 0 ? (
             <View style={[styles.mentionMenu, { borderColor: theme.colors.border }]}>
@@ -251,6 +262,15 @@ export function PostComposer({
               {media.length}/{mediaLimit} selected, {remainingSelections} more available today
             </AppText>
           ) : null}
+          <EmojiPickerSheet
+            visible={emoji.visible}
+            onClose={emoji.close}
+            onSelect={(selected) => {
+              const next = emoji.insert(body, selected)
+              onBodyChange(next.value)
+              onCaretChange(next.caret)
+            }}
+          />
         </View>
       )}
     </View>
@@ -307,6 +327,15 @@ const styles = StyleSheet.create({
   input: {
     minHeight: 72,
     maxHeight: 140,
+  },
+  fieldRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 6,
+  },
+  fieldFlex: {
+    flex: 1,
+    minWidth: 0,
   },
   mentionMenu: {
     borderWidth: 1,

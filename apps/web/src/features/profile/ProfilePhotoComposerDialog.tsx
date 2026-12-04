@@ -259,6 +259,7 @@ export function ProfilePhotoComposerDialog({
                 placeholder="Say something about your new photo (optional)"
                 ariaLabel="Profile picture caption"
                 multiline
+                emoji
               />
             )
         ) : undefined}

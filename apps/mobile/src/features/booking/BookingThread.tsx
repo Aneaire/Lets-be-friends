@@ -98,6 +98,7 @@ export function BookingThread({
             sending={sending}
             disabled={counter.overLimit}
             canSubmit={Boolean(body.trim()) && !counter.overLimit && !sending}
+            showEmoji
             onChange={(value) => { setBody(value); setError('') }}
             onSubmit={() => void send()}
           />

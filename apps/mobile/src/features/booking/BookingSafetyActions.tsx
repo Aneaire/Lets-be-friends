@@ -3,7 +3,7 @@ import type { BookingStatus } from '@lets-be-friends/shared'
 import { useMutation } from 'convex/react'
 import { router } from 'expo-router'
 import { useRef, useState } from 'react'
-import { Image, Platform, Pressable, StyleSheet, View } from 'react-native'
+import { Image, Platform, Pressable, StyleSheet, View, type TextInputProps } from 'react-native'
 
 import { mobileApi, type BookingId, type ReviewMediaUploadId, type StorageId } from '@/backend/client'
 import {
@@ -13,6 +13,9 @@ import {
   validateReportReason,
   validateReviewInput,
 } from '@/data/bookingActions'
+import { EmojiPickerSheet } from '@/features/emoji/EmojiPickerSheet'
+import { EmojiTrigger } from '@/features/emoji/EmojiTrigger'
+import { useEmojiInsertion } from '@/features/emoji/useEmojiInsertion'
 import { preparePostMedia, uploadPostMedia } from '@/features/social/postMediaUpload'
 import { ReviewContent } from '@/features/social/ReviewContent'
 import { useAppTheme } from '@/theme/ThemeProvider'
@@ -25,6 +28,33 @@ import { FormField } from '@/design-system/molecules/FormField'
 import { useAppToastMessage } from '@/design-system/molecules/AppToast'
 import { density } from '@/theme/tokens'
 import { mediaLibraryPermission } from '@/media/mediaLibraryPermission'
+
+/**
+ * FormField clones the accessibility and invalid props onto its single child,
+ * so this component forwards them to the text field and keeps the emoji
+ * trigger aligned beside it without another picker instance.
+ */
+function ReviewTextArea({
+  invalid,
+  accessibilityLabel,
+  accessibilityHint,
+  onEmojiPress,
+  style,
+  ...props
+}: TextInputProps & { invalid?: boolean; onEmojiPress: () => void }) {
+  return (
+    <View style={styles.fieldRow}>
+      <TextField
+        {...props}
+        accessibilityLabel={accessibilityLabel}
+        accessibilityHint={accessibilityHint}
+        invalid={invalid}
+        style={[styles.multiline, styles.fieldFlex, style]}
+      />
+      <EmojiTrigger onPress={onEmojiPress} />
+    </View>
+  )
+}
 
 export function BookingSafetyActions({ bookingId, status, viewerHasReviewed, viewerReviewId }: {
   bookingId: BookingId
@@ -48,6 +78,7 @@ export function BookingSafetyActions({ bookingId, status, viewerHasReviewed, vie
   const [message, setMessage] = useState('')
   const [reportSubmitted, setReportSubmitted] = useState(false)
   const [submittedReviewId, setSubmittedReviewId] = useState<string | null>(null)
+  const reviewEmoji = useEmojiInsertion()
   const busyRef = useRef(false)
   useAppToastMessage(message)
   const canReview = canSubmitBookingReview(status, viewerHasReviewed || submittedReviewId !== null)
@@ -249,14 +280,19 @@ export function BookingSafetyActions({ bookingId, status, viewerHasReviewed, vie
                 optional
                 error={reviewBody.length > 1_000 ? 'Reviews can be up to 1,000 characters.' : undefined}
                 hint={`${reviewBody.length}/1,000 characters`}>
-                <TextField
+                <ReviewTextArea
                   value={reviewBody}
-                  onChangeText={(value) => { setReviewBody(value); setMessage('') }}
+                  onChangeText={(value) => {
+                    reviewEmoji.setCaret(value.length)
+                    setReviewBody(value)
+                    setMessage('')
+                  }}
+                  onSelectionChange={reviewEmoji.onSelectionChange}
                   placeholder="Share optional feedback"
                   multiline
                   maxLength={1_001}
                   editable={!busy}
-                  style={styles.multiline}
+                  onEmojiPress={reviewEmoji.open}
                 />
               </FormField>
               <View style={styles.photoSection}>
@@ -309,6 +345,11 @@ export function BookingSafetyActions({ bookingId, status, viewerHasReviewed, vie
           {message && form ? <AppText accessibilityRole="alert" variant="caption" color={theme.colors.danger}>{message}</AppText> : null}
         </View>
       </Dialog>
+      <EmojiPickerSheet
+        visible={reviewEmoji.visible}
+        onClose={reviewEmoji.close}
+        onSelect={(selected) => setReviewBody(reviewEmoji.insert(reviewBody, selected).value)}
+      />
     </View>
   )
 }
@@ -319,6 +360,8 @@ const styles = StyleSheet.create({
   form: { gap: density.cardGap },
   actions: { gap: density.cardGap },
   multiline: { minHeight: 120 },
+  fieldRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
+  fieldFlex: { flex: 1, minWidth: 0 },
   photoSection: { gap: density.cardGap },
   photoPreviewWrap: { position: 'relative', width: 108, },
   photoPreview: { width: 108, height: 81, borderWidth: StyleSheet.hairlineWidth, borderRadius: 10 },

@@ -7,6 +7,9 @@ import { TextField } from '@/design-system/atoms/Field'
 import { AppText } from '@/design-system/atoms/Typography'
 import { Dialog, DialogPresentation } from '@/design-system/molecules/Dialog'
 import { SegmentedControl } from '@/design-system/molecules/SegmentedControl'
+import { EmojiPickerSheet } from '@/features/emoji/EmojiPickerSheet'
+import { EmojiTrigger } from '@/features/emoji/EmojiTrigger'
+import { useEmojiInsertion, type EmojiInsertionController } from '@/features/emoji/useEmojiInsertion'
 import { useAppTheme } from '@/theme/ThemeProvider'
 import { density } from '@/theme/tokens'
 
@@ -48,7 +51,8 @@ function ProfilePhotoComposerCard({
   onCropChange,
   onCaptionChange,
   onShareToFeedChange,
-}: Omit<ProfilePhotoComposerProps, 'onSave' | 'onClose'>) {
+  emoji,
+}: Omit<ProfilePhotoComposerProps, 'onSave' | 'onClose'> & { emoji: EmojiInsertionController }) {
   const theme = useAppTheme()
   const { colors } = theme
   const previewUri = selectedImageUri ?? currentImageUri
@@ -64,15 +68,22 @@ function ProfilePhotoComposerCard({
       </View>
 
       {shareToFeed ? (
-        <TextField
-          accessibilityLabel="Profile picture caption"
-          value={caption}
-          onChangeText={onCaptionChange}
-          placeholder="Say something about your new photo (optional)"
-          multiline
-          maxLength={1_000}
-          style={styles.caption}
-        />
+        <View style={styles.fieldRow}>
+          <TextField
+            accessibilityLabel="Profile picture caption"
+            value={caption}
+            onChangeText={(value) => {
+              emoji.setCaret(value.length)
+              onCaptionChange(value)
+            }}
+            onSelectionChange={emoji.onSelectionChange}
+            placeholder="Say something about your new photo (optional)"
+            multiline
+            maxLength={1_000}
+            style={[styles.caption, styles.fieldFlex]}
+          />
+          <EmojiTrigger onPress={emoji.open} disabled={busy} />
+        </View>
       ) : null}
 
       {selectedImageUri ? (
@@ -157,29 +168,47 @@ function ProfilePhotoComposerFooter({
 }
 
 export function ProfilePhotoComposerPresentation(props: ProfilePhotoComposerProps) {
+  const emoji = useEmojiInsertion()
+
   return (
-    <DialogPresentation
-      title={dialogTitle}
-      description={dialogDescription}
-      onClose={props.onClose}
-      busy={props.busy}
-      footer={<ProfilePhotoComposerFooter {...props} />}>
-      <ProfilePhotoComposerCard {...props} />
-    </DialogPresentation>
+    <>
+      <DialogPresentation
+        title={dialogTitle}
+        description={dialogDescription}
+        onClose={props.onClose}
+        busy={props.busy}
+        footer={<ProfilePhotoComposerFooter {...props} />}>
+        <ProfilePhotoComposerCard {...props} emoji={emoji} />
+      </DialogPresentation>
+      <EmojiPickerSheet
+        visible={emoji.visible}
+        onClose={emoji.close}
+        onSelect={(selected) => props.onCaptionChange(emoji.insert(props.caption, selected).value)}
+      />
+    </>
   )
 }
 
 export function ProfilePhotoComposer({ visible, ...props }: ProfilePhotoComposerProps & { visible: boolean }) {
+  const emoji = useEmojiInsertion()
+
   return (
-    <Dialog
-      visible={visible}
-      title={dialogTitle}
-      description={dialogDescription}
-      onClose={props.onClose}
-      busy={props.busy}
-      footer={<ProfilePhotoComposerFooter {...props} />}>
-      <ProfilePhotoComposerCard {...props} />
-    </Dialog>
+    <>
+      <Dialog
+        visible={visible}
+        title={dialogTitle}
+        description={dialogDescription}
+        onClose={props.onClose}
+        busy={props.busy}
+        footer={<ProfilePhotoComposerFooter {...props} />}>
+        <ProfilePhotoComposerCard {...props} emoji={emoji} />
+      </Dialog>
+      <EmojiPickerSheet
+        visible={emoji.visible}
+        onClose={emoji.close}
+        onSelect={(selected) => props.onCaptionChange(emoji.insert(props.caption, selected).value)}
+      />
+    </>
   )
 }
 
@@ -188,6 +217,8 @@ const styles = StyleSheet.create({
   authorRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   authorCopy: { flex: 1, gap: 1 },
   caption: { minHeight: 72, maxHeight: 140 },
+  fieldRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
+  fieldFlex: { flex: 1, minWidth: 0 },
   photo: { width: '100%', aspectRatio: 1, borderWidth: 1, borderRadius: density.controlRadius },
   drop: {
     minHeight: 180,

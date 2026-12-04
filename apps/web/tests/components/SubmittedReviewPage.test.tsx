@@ -1,8 +1,20 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('emoji-picker-react', () => ({
+  default: ({
+    onEmojiClick,
+  }: {
+    onEmojiClick: (emojiData: { emoji: string }, event: MouseEvent) => void
+  }) => (
+    <button type="button" onClick={() => onEmojiClick({ emoji: '😀' }, new MouseEvent('click'))}>
+      Insert smile
+    </button>
+  ),
+}))
 
 const mocks = vi.hoisted(() => ({
   review: undefined as unknown,
@@ -79,6 +91,28 @@ describe('SubmittedReviewPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Post' }))
 
     expect(mocks.mutation).toHaveBeenCalledWith({ reviewId: 'review-1', body: 'Thanks for writing this.' })
+  })
+
+  it('inserts an emoji at the comment caret and posts the updated comment', async () => {
+    mocks.review = { ...review, comments: [], commentCount: 0 }
+
+    render(<SubmittedReviewPage reviewId="review-1" />)
+
+    const input = screen.getByLabelText('Write a comment on your review') as HTMLInputElement
+    fireEvent.change(input, { target: { value: 'Lovely photos' } })
+    input.focus()
+    input.setSelectionRange(7, 7)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add emoji' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Insert smile' }))
+
+    expect(input.value).toBe('Lovely 😀photos')
+    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+
+    await waitFor(() => expect(mocks.mutation).toHaveBeenCalledWith({
+      reviewId: 'review-1',
+      body: 'Lovely 😀photos',
+    }))
   })
 
   it('explains when the review cannot be opened', () => {

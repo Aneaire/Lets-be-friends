@@ -1,7 +1,8 @@
 import { Share2 } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Dialog } from '../../design-system/molecules/Dialog'
 import { Button } from '../../design-system/atoms/Button'
+import { EmojiTextField } from '../emoji/EmojiTextField'
 import { copyShareUrl } from './shareLinks';
 import { describeConvexError } from '../../lib/convexErrors'
 
@@ -34,6 +35,7 @@ export function ShareDialog({
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const messageFieldRef = useRef<HTMLTextAreaElement>(null)
 
   function close() {
     if (busy) return
@@ -97,13 +99,21 @@ export function ShareDialog({
       </div>
       <label className="social-share-message">
         <span className="text-meta">Add a note (optional)</span>
-        <textarea
-          className="field"
+        <EmojiTextField
           value={message}
-          maxLength={500}
-          placeholder="Why is this worth sharing?"
-          onChange={(event) => setMessage(event.currentTarget.value)}
-        />
+          onChange={setMessage}
+          getField={() => messageFieldRef.current}
+          disabled={busy}
+        >
+          <textarea
+            ref={messageFieldRef}
+            className="field"
+            value={message}
+            maxLength={500}
+            placeholder="Why is this worth sharing?"
+            onChange={(event) => setMessage(event.currentTarget.value)}
+          />
+        </EmojiTextField>
       </label>
       {error ? <p className="social-comment-error" role="alert">{error}</p> : null}
     </Dialog>

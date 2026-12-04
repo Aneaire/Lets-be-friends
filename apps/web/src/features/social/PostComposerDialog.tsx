@@ -291,6 +291,7 @@ export function PostComposerDialog({
             placeholder="What could feel easier or better together?"
             ariaLabel="Post text"
             multiline
+            emoji
           />
         )}
       />

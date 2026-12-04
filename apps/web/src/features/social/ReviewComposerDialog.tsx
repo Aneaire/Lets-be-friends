@@ -9,6 +9,7 @@ import { PostActionBar } from './PostActionBar'
 import { PostCard } from './PostCard'
 import { ReviewStarPicker } from './ReviewStarPicker'
 import { mediaAspectStyle, rememberMediaAspect } from './fluidMedia'
+import { EmojiPickerButton } from '../emoji/EmojiPickerButton'
 
 const MAX_REVIEW_PHOTOS = 4
 const MAX_PHOTO_BYTES = 10 * 1024 * 1024
@@ -51,6 +52,7 @@ export function ReviewComposerView({
 }) {
   const inputId = useId()
   const dragDepth = useRef(0)
+  const noteRef = useRef<HTMLTextAreaElement>(null)
   const [photoAspects, setPhotoAspects] = useState<Record<string, number>>({})
 
   const fileInput = (
@@ -109,18 +111,27 @@ export function ReviewComposerView({
         <ReviewStarPicker value={rating} onChange={onRate} disabled={busy} />
         {rating ? null : <p className="review-editor-hint">Tap a star to rate the experience.</p>}
 
-        <label className="review-editor-note-field">
-          <span className="sr-only">Your note</span>
-          <textarea
-            className="review-editor-note"
+        <div className="review-editor-note-row">
+          <label className="review-editor-note-field">
+            <span className="sr-only">Your note</span>
+            <textarea
+              ref={noteRef}
+              className="review-editor-note"
+              value={body}
+              onChange={(event) => onBodyChange(event.currentTarget.value)}
+              placeholder="Say a little about the experience. This is what members read."
+              maxLength={1000}
+              rows={3}
+              disabled={busy}
+            />
+          </label>
+          <EmojiPickerButton
             value={body}
-            onChange={(event) => onBodyChange(event.currentTarget.value)}
-            placeholder="Say a little about the experience. This is what members read."
-            maxLength={1000}
-            rows={3}
+            onChange={onBodyChange}
+            getField={() => noteRef.current}
             disabled={busy}
           />
-        </label>
+        </div>
 
         {photos.length > 0 && (
           <ul
